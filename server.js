@@ -1,0 +1,153 @@
+import http from 'node:http'
+import {pathToFileURL} from 'node:url'
+import {readFileSync,mkdirSync} from 'node:fs'
+import {DatabaseSync} from 'node:sqlite'
+import {createCipheriv,createDecipheriv,randomBytes,createHash,scrypt,timingSafeEqual} from 'node:crypto'
+import {promisify} from 'node:util'
+import {offers,evolution,inWindow,check} from './bot.js'
+const env=process.env
+for(const key of ['DATA_KEY','INVITE_CODE','CRON_SECRET','EVOLUTION_URL','EVOLUTION_API_KEY','APP_URL'])if(!env[key])throw Error('Defina '+key)
+if(!/^[a-f0-9]{64}$/i.test(env.DATA_KEY)||env.CRON_SECRET.length<24||env.INVITE_CODE.length<16||!env.EVOLUTION_URL.startsWith('https://'))throw Error('Confira as chaves e a URL')
+const key=Buffer.from(env.DATA_KEY,'hex'),random=()=>randomBytes(24).toString('hex'),hash=s=>createHash('sha256').update(s).digest('hex')
+const dir=env.DATA_DIR||'data'
+mkdirSync(dir,{recursive:true})
+const db=new DatabaseSync(dir+'/achados.sqlite')
+db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,pw TEXT,box TEXT,session TEXT,expires INTEGER,active INTEGER DEFAULT 0,due INTEGER DEFAULT 0,idx INTEGER DEFAULT 0,note TEXT DEFAULT ""); CREATE TABLE IF NOT EXISTS history(uid TEXT,gid TEXT,product TEXT,stamp INTEGER,status TEXT,PRIMARY KEY(uid,gid,product))'.replace('DEFAULT ""',"DEFAULT ''"))
+const sql=s=>db.prepare(s)
+function seal(obj){
+ const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',key,iv),payload=Buffer.concat([c.update(JSON.stringify(obj)),c.final()])
+ return Buffer.concat([iv,c.getAuthTag(),payload]).toString('base64')
+}
+function open(value){
+ const b=Buffer.from(value,'base64'),c=createDecipheriv('aes-256-gcm',key,b.subarray(0,12))
+ c.setAuthTag(b.subarray(12,28));return JSON.parse(Buffer.concat([c.update(b.subarray(28)),c.final()]).toString())
+}
+const safe=e=>e.safe?e.message:'Falha de comunicação. Confira a conexão antes de tentar novamente.'
+const locks=new Set()
+async function exclusive(id,fn){
+ check(!locks.has(id),'Operação em andamento. Aguarde e tente novamente.')
+ locks.add(id);try{return await fn()}finally{locks.delete(id)}
+}
+const get=id=>sql('SELECT * FROM users WHERE id=?').get(id)
+function summary(u){
+ const a=open(u.box)
+ return {email:u.email,configured:!!a.keys,active:!!u.active,config:a.config,note:u.note,due:u.due,accepted:sql("SELECT count(*) AS n FROM history WHERE uid=? AND status='ok'").get(u.id).n}
+}
+function pause(id,msg){sql('UPDATE users SET active=0,note=? WHERE id=?').run(msg,id)}
+function save(id,a){sql('UPDATE users SET box=?,active=0,idx=0,note=? WHERE id=?').run(seal(a),'Configuração salva. Robô pausado.',id)}
+function settings(b){
+ const terms=[...new Set(String(b.terms||'').split(/[,\n]/).map(t=>t.trim()).filter(Boolean))]
+ check(terms.length&&terms.length<=20&&terms.every(t=>t.length<=70),'Informe de 1 a 20 buscas de até 70 caracteres.')
+ const {start,end,min,interval}=b
+ check([start,end,min].every(Number.isInteger)&&start>=0&&end<=24&&start<end&&min>=0&&min<=90&&[10,15,30,60,120].includes(interval),'Confira horário, intervalo e desconto.')
+ return {terms,start,end,min,interval}
+}
+async function verify(a){
+ const live=await evolution(a).groups()
+ check(a.config.number===live.number&&a.config.ids.length&&a.config.ids.every(id=>live.groups.some(g=>g.id===id)),'Conta ou grupo mudou. Selecione os grupos e salve novamente.')
+}
+async function processUser(id){
+ const u=get(id),a=open(u.box),c=a.config
+ if(!u.active||u.due>Date.now()||!inWindow(c))return
+ const term=c.terms[u.idx%c.terms.length]
+ sql('UPDATE users SET due=?,idx=idx+1 WHERE id=?').run(Date.now()+c.interval*60000,id)
+ try{
+  const items=await offers(a.keys,term,c.min)
+  const seen=sql('SELECT 1 FROM history WHERE uid=? AND gid=? AND product=?')
+  const item=items.find(x=>c.ids.some(g=>!seen.get(id,g,x.key)))
+  let count=0
+  if(item){
+   await verify(a)
+   for(const gid of c.ids){
+    if(!inWindow(c)||!get(id).active)break
+    const reserved=sql("INSERT OR IGNORE INTO history VALUES(?,?,?,?,'pending')").run(id,gid,item.key,Date.now())
+    if(!reserved.changes)continue
+    const reply=await evolution(a).send(gid,item.text)
+    check(reply?.key?.id,'Envio sem confirmação. Confira o grupo.')
+    sql("UPDATE history SET status='ok' WHERE uid=? AND gid=? AND product=?").run(id,gid,item.key)
+    count++
+   }
+  }
+  sql('UPDATE users SET note=? WHERE id=? AND active=1').run(term+(count?' · oferta aceita em '+count+' grupo(s).':' · nenhuma oferta nova.'),id)
+ }catch(e){pause(id,'Pausado. '+safe(e))}
+}
+let running=false
+async function tick(){
+ if(running)return
+ running=true
+ try{for(const {id} of sql('SELECT id FROM users WHERE active=1 AND due<=?').all(Date.now())){
+  if(!locks.has(id))await exclusive(id,()=>processUser(id)).catch(()=>pause(id,'Confira a configuração.'))
+ }}finally{running=false}
+}
+const assets=new Map(['index.html','app.js','style.css'].map(p=>['/'+p,readFileSync('public/'+p)]))
+const attempts=new Map()
+setInterval(()=>attempts.clear(),600000).unref()
+export async function handle(req,res){
+ const respond=(value,status=200)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(value))}
+ res.setHeader('Cache-Control','no-store')
+ res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'")
+ try{
+ const path=req.url==='/'?'/index.html':req.url
+ if(req.method==='GET'&&assets.has(path)){
+  res.setHeader('Content-Type',(path.endsWith('html')?'text/html':path.endsWith('css')?'text/css':'application/javascript')+'; charset=utf-8')
+  return res.end(assets.get(path))
+ }
+ if(req.method!=='POST')return respond({},404)
+ if(path==='/tick'){
+  if(hash(req.headers['x-cron-token']||'')!==hash(env.CRON_SECRET))return respond({},403)
+  if(!running)void tick().catch(()=>console.error('Falha no agendamento'))
+  return respond({accepted:true},202)
+ }
+ check(path==='/api'&&req.headers.origin===env.APP_URL&&req.headers['content-type']?.startsWith('application/json'),'Confira APP_URL ou a origem da requisição.')
+ let raw='';req.setEncoding('utf8');for await(const chunk of req){raw+=chunk;check(raw.length<16000,'Dados muito grandes.')}
+ const b=JSON.parse(raw),action=b.action
+ if(action==='login'||action==='register'){
+  const email=String(b.email||'').trim().toLowerCase(),pw=String(b.password||'')
+  check(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)&&email.length<180&&pw.length>=12&&pw.length<=160,'Confira o e-mail e a senha de pelo menos 12 caracteres.')
+  const tries=attempts.get(email)||0;check(tries<10&&attempts.size<5000,'Aguarde alguns minutos e tente novamente.');attempts.set(email,tries+1)
+  let u=sql('SELECT * FROM users WHERE email=?').get(email)
+  const id=u?.id||random(),derived=await promisify(scrypt)(pw,id,64)
+  if(action==='register'){
+   check(!u&&hash(String(b.invite||''))===hash(env.INVITE_CODE),'Cadastro indisponível. Confira seu convite e e-mail.')
+   sql('INSERT INTO users(id,email,pw,box) VALUES(?,?,?,?)').run(id,email,derived.toString('hex'),seal({name:'ach-'+id.slice(0,24),token:random(),config:{terms:[],ids:[],interval:10,min:30,start:8,end:22}}))
+  }else check(u&&timingSafeEqual(derived,Buffer.from(u.pw,'hex')),'E-mail ou senha incorretos.')
+  attempts.delete(email)
+  const session=random()
+  sql('UPDATE users SET session=?,expires=? WHERE id=?').run(hash(session),Date.now()+604800000,id)
+  res.setHeader('Set-Cookie','ak='+session+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=604800')
+  return respond(summary(get(id)))
+ }
+ const cookie=req.headers.cookie?.match(/(?:^|; )ak=([a-f0-9]{48})(?:;|$)/)?.[1]
+ const u=sql('SELECT * FROM users WHERE session=? AND expires>?').get(hash(cookie||''),Date.now())
+ if(!u)return respond({error:'Entre novamente.'},401)
+ const id=u.id
+ if(action==='logout'){sql('UPDATE users SET session=NULL WHERE id=?').run(id);return respond({})}
+ if(action==='me')return respond(summary(u))
+ if(action==='pause'){pause(id,'Pausado pelo usuário.');return respond(summary(get(id)))}
+ return respond(await exclusive(id,async()=>{
+  const a=open(u.box),wa=evolution(a)
+  if(action==='state')return wa.state()
+  if(action==='groups')return wa.groups()
+  if(action==='pair'){check(!u.active,'Pause antes de conectar.');return wa.pair()}
+  if(action==='disconnect'){pause(id,'Desconectando');await wa.logout();a.config.ids=[];delete a.config.number;save(id,a)}
+  else if(action==='keys'){
+   const keys={id:String(b.appId||'').trim(),secret:String(b.secret||'').trim()}
+   check(/^\d+$/.test(keys.id)&&keys.secret,'Preencha as duas credenciais.')
+   await offers(keys,'casa',0);a.keys=keys;save(id,a)
+  }else if(action==='preview'||action==='save'){
+   check(a.keys,'Conecte a Shopee primeiro.')
+   const c=settings(b)
+   if(action==='preview')return {items:(await offers(a.keys,c.terms[0],c.min)).slice(0,3)}
+   check(Array.isArray(b.ids)&&b.ids.length&&b.ids.length<=20,'Escolha de 1 a 20 grupos.')
+   a.config={...c,ids:[...new Set(b.ids)],number:b.number}
+   await verify(a);save(id,a)
+  }else if(action==='activate'){
+   check(a.keys&&b.confirm===true,'Confirme a ativação.')
+   await verify(a)
+   sql('UPDATE users SET active=1,due=?,note=? WHERE id=?').run(Date.now(),'Aguardando o próximo ciclo do n8n.',id)
+  }else check(false,'Comando inválido.')
+  return summary(get(id))
+ }))
+ }catch(e){respond({error:safe(e)},400)}
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)http.createServer(handle).listen(Number(env.PORT||3000),'0.0.0.0')

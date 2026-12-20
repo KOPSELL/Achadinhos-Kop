@@ -1,0 +1,55 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {offers,inWindow} from './bot.js'
+
+import {mkdtempSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+test('janela de Brasília',()=>{assert(inWindow({start:8,end:22},new Date('2026-12-20T11:00Z')));assert(!inWindow({start:8,end:22},new Date('2026-12-21T01:00Z')))})
+test('filtra sem link e abaixo do desconto',async()=>{
+ const prev=global.fetch
+ try{
+ global.fetch=async()=>({ok:true,json:async()=>({data:{productOfferV2:{nodes:[{itemId:1,productName:'Teste',priceMin:15,priceDiscountRate:55},{itemId:2,productName:'Item',priceMin:23,priceDiscountRate:15,offerLink:'https://s.shopee.com.br/x'}]}}})})
+ assert.equal((await offers({id:'1',secret:'2'},'oi',30)).length,0)
+ }finally{global.fetch=prev}
+})
+test('duas contas, QR, credenciais, grupo, deduplicação e pausa',async()=>{
+ const root='http://127.0.0.1:38591',secret='c'.repeat(32),invite='i'.repeat(24)
+ Object.assign(process.env,{DATA_DIR:mkdtempSync(join(tmpdir(),'ak-')),APP_URL:root,EVOLUTION_URL:'https://example.invalid',EVOLUTION_API_KEY:'test',CRON_SECRET:secret,DATA_KEY:'a'.repeat(64),INVITE_CODE:invite})
+ const {handle}=await import('./server.js')
+ const original=global.fetch
+ await import('./mock.js')
+ async function fetch(path,options={}){
+ const headers={},req={url:path.slice(root.length)||'/',method:options.method||'GET',headers:options.headers||{},setEncoding(){},async *[Symbol.asyncIterator](){yield options.body}}
+ const res={setHeader(k,v){headers[k.toLowerCase()]=v},writeHead(status){this.status=status},end(body){this.body=body}}
+ await handle(req,res);return {status:res.status,headers:new Headers(headers),json:async()=>JSON.parse(res.body)}
+ }
+ const wait=ms=>new Promise(r=>setTimeout(r,ms))
+ async function call(cookie,action,data={}){
+ const r=await fetch(root+'/api',{method:'POST',headers:{cookie,origin:root,'content-type':'application/json'},body:JSON.stringify({action,...data})})
+ return {...await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]}
+ }
+ try{
+ for(let i=0;i<50;i++){try{await fetch(root);break}catch{await wait(100)}}
+ const reg=email=>call('','register',{email,password:'p'.repeat(14),invite})
+ const a=(await reg('a@test.com')).cookie,b=(await reg('b@test.com')).cookie
+ assert(a&&b&&a!==b)
+ assert((await call(a,'pair')).qr)
+ const group=await call(a,'groups')
+ assert(group.number)
+ assert((await call(a,'keys',{appId:'123',secret:'test'})).configured)
+ assert(!(await call(b,'me')).configured)
+ const params={ids:[group.groups[0].id],number:group.number,terms:'casa',start:0,end:24,interval:10,min:10}
+ assert((await call(a,'save',{...params,ids:['999@g.us']})).error)
+ assert((await call(a,'preview',params)).items[0].text.includes('https://s.shopee.com.br/123'))
+ assert((await call(a,'save',params)).config)
+ for(let i=0;i<2;i++){
+ assert((await call(a,'activate',{confirm:true})).active)
+ assert.equal((await fetch(root+'/tick',{method:'POST',headers:{'x-cron-token':secret}})).status,202)
+ await wait(150)
+ assert.equal((await call(a,'me')).accepted,1)
+ assert(!(await call(a,'pause')).active)
+ }
+ assert.equal((await call(b,'me')).accepted,0)
+ }finally{global.fetch=original}
+})

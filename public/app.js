@@ -1,0 +1,92 @@
+const $=id=>document.getElementById(id)
+let signup=false,number='',ids=new Set(),timer,qrTimer,dirty=false,active=false
+function tell(text){clearTimeout(timer);$('notice').textContent=text;$('notice').hidden=false;timer=setTimeout(()=>$('notice').hidden=true,6500)}
+async function api(action,data={}){
+ const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data})})
+ const d=await r.json()
+ if(!r.ok){if(r.status===401&&!$('panel').hidden)location.reload();throw Error(d.error)}
+ return d
+}
+function bind(id,fn,event='onclick'){
+ $(id)[event]=async e=>{e.preventDefault();const btn=$(id).querySelector('button')||$(id);btn.disabled=true
+ try{await fn()}catch(err){tell(err.message)}finally{btn.disabled=false}}
+}
+function stats(d){
+ active=d.active;$('badge').textContent=active?'● Ativo':'Pausado';$('badge').className=active?'on':''
+ $('last').textContent=d.note||'Configure sua primeira busca.';$('total').textContent=d.accepted
+ $('pause').hidden=!active;$('activate').hidden=active
+ $('keys').textContent=d.configured?'Credenciais salvas. Preencha apenas para trocar de conta.':'Use as credenciais da sua API de afiliado.'
+}
+function count(){$('count').textContent=ids.size+' grupo(s) selecionado(s)'}
+function change(){dirty=true;$('activate').hidden=true}
+function showGroups(groups){
+ $('groups').replaceChildren()
+ for(const g of groups){
+  const l=document.createElement('label'),c=document.createElement('input')
+  c.type='checkbox';c.checked=ids.has(g.id)
+  c.onchange=()=>{if(c.checked)ids.add(g.id);else ids.delete(g.id);count();change()}
+  l.append(c,document.createTextNode(g.title));$('groups').append(l)
+ }
+ $('search').value='';count()
+}
+$('search').oninput=()=>{for(const l of $('groups').children)l.hidden=!l.textContent.toLowerCase().includes($('search').value.toLowerCase())}
+async function groups(){
+ const d=await api('groups')
+ if(number&&number!==d.number){ids.clear();change()}
+ number=d.number;ids=new Set([...ids].filter(id=>d.groups.some(g=>g.id===id)))
+ showGroups(d.groups);$('groupBox').hidden=false
+}
+function hideQR(){clearTimeout(qrTimer);$('qrbox').hidden=true;$('qr').removeAttribute('src')}
+async function state(){
+ const d=await api('state')
+ $('state').textContent=d.number?'● Conectado · +'+d.number:'Desconectado'
+ $('pair').hidden=!!d.number;$('disconnect').hidden=!d.number
+ if(d.number){hideQR();await groups()}
+ else{$('groupBox').hidden=true;number=''}
+}
+async function enter(d){
+ $('panel').hidden=$('exit').hidden=false;$('auth').hidden=true;$('account').textContent=d.email
+ $('password').value=$('invite').value=''
+ for(const k of ['interval','min','start','end'])$(k).value=d.config[k]
+ $('terms').value=d.config.terms.join(', ');ids=new Set(d.config.ids);number=d.config.number||''
+ stats(d);try{await state()}catch(e){$('state').textContent=e.message}
+}
+$('toggle').onclick=()=>{signup=!signup;$('inviteBox').hidden=!signup;$('title').textContent=signup?'Criar conta':'Entrar no painel';$('enter').textContent=signup?'Cadastrar':'Entrar →';$('toggle').textContent=signup?'Já tenho conta':'Criar conta com convite'}
+bind('login',async()=>enter(await api(signup?'register':'login',{email:$('email').value,password:$('password').value,invite:$('invite').value})),'onsubmit')
+bind('exit',async()=>{await api('logout');location.reload()})
+bind('refresh',groups)
+bind('pair',async()=>{
+ hideQR();const d=await api('pair')
+ if(d.connected)return state()
+ $('qr').src=d.qr;$('qrbox').hidden=false;$('pair').textContent='Gerar novo QR Code'
+ const until=Date.now()+50000
+ async function watch(){
+  try{await state()}catch(e){tell(e.message)}
+  if($('qrbox').hidden)return
+  if(Date.now()>until){hideQR();tell('Gere outro QR se ainda não conectou.');return}
+  qrTimer=setTimeout(watch,4000)
+ }
+ qrTimer=setTimeout(watch,4000)
+})
+bind('disconnect',async()=>{if(confirm('Pausar o robô e desconectar o WhatsApp?')){stats(await api('disconnect'));ids.clear();await state()}})
+bind('connect',async()=>{
+ stats(await api('keys',{appId:$('appId').value,secret:$('secret').value}))
+ $('secret').value=$('appId').value='';$('items').replaceChildren();tell('Shopee validada. Robô pausado.')
+},'onsubmit')
+for(const k of ['terms','min','interval','start','end'])$(k).oninput=change
+for(const term of ['Eletrônicos','Casa','Moda','Beleza','Ferramentas','Celulares','Air fryer','Fones','Pets','Brinquedos']){
+ const chip=document.createElement('button');chip.textContent='+ '+term
+ chip.onclick=()=>{const t=$('terms').value.split(/[,\\n]/).map(x=>x.trim()).filter(Boolean);if(!t.includes(term))t.push(term);$('terms').value=t.join(', ');change()}
+ $('chips').append(chip)
+}
+function settings(){return {terms:$('terms').value,interval:+$('interval').value,min:+$('min').value,start:+$('start').value,end:+$('end').value,ids:[...ids],number}}
+bind('preview',async()=>{
+ $('items').textContent='Buscando a primeira palavra-chave…'
+ try{const d=await api('preview',settings());$('items').textContent=d.items.length?'Prévia da primeira busca':'Nenhuma oferta neste filtro.'
+ for(const item of d.items){const p=document.createElement('p');p.textContent=item.text;$('items').append(p)}}catch(e){$('items').replaceChildren();throw e}
+})
+bind('save',async()=>{const d=await api('save',settings());dirty=false;stats(d);tell('Preferências salvas. Ative quando quiser começar.')})
+bind('activate',async()=>{if(dirty)return tell('Salve as alterações primeiro.');if(confirm('Ativar envios reais para '+ids.size+' grupo(s) autorizados do número +'+number+'?'))stats(await api('activate',{confirm:true}))})
+bind('pause',async()=>stats(await api('pause')))
+api('me').then(enter).catch(()=>{})
+setInterval(async()=>{if(!$('panel').hidden&&!document.hidden&&active){try{stats(await api('me'));if(dirty)change()}catch{}}},30000)
