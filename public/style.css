@@ -165,3 +165,12 @@ body:has(#auth:not([hidden])) header{background:transparent;border-bottom:1px so
 #setup .step details{flex:1;min-width:0}
 #setup a{font-weight:650;color:#a2340e}
 #setup :focus-visible{outline:2px solid #007959;outline-offset:3px}
+
+.lesson{display:grid;grid-template-columns:minmax(0,420px) 1fr;align-items:center;gap:24px;margin:18px 0}
+.lesson video{width:100%;height:auto;aspect-ratio:1;border-radius:16px;background:#153b35}
+.lesson h3{font-size:20px;line-height:1.2}
+#chapters{display:grid;gap:5px;margin:12px 0}
+#chapters button{background:#f2f6f3;color:#20493d;text-align:left;font-size:14px;padding:9px 12px;min-height:40px}
+#chapters span{font-variant-numeric:tabular-nums;margin-right:8px}
+#chapters button:hover,#chapters button[aria-current=true]{background:#006b50;color:white}
+@media(max-width:820px){.lesson{grid-template-columns:1fr;gap:14px}.lesson video{max-width:460px;justify-self:center}#chapters{grid-template-columns:1fr 1fr}#chapters button{padding:8px}#chapters span{display:block;font-size:12px}}

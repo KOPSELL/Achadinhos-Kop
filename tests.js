@@ -36,6 +36,16 @@ test('duas contas, QR, credenciais, grupo, deduplicação e pausa',async()=>{
   assert(response.body.length>100)
  }
  assert.equal((await fetch(root+'/server.js?v=3')).status,404)
+ const vid=await fetch(root+'/guia.mp4')
+ assert.equal(vid.headers.get('content-type'),'video/mp4')
+ assert.equal(vid.body.toString('ascii',4,8),'ftyp')
+ assert.equal((await fetch(root+'/guia.png')).headers.get('content-type'),'image/png')
+ for(const range of ['bytes=0-1','bytes=-20','bytes=200-']){
+  const part=await fetch(root+'/guia.mp4',{headers:{range}})
+  assert.equal(part.status,206)
+  assert.deepEqual(part.body,range==='bytes=0-1'?vid.body.subarray(0,2):vid.body.subarray(range==='bytes=-20'?-20:200))
+ }
+ assert.equal((await fetch(root+'/guia.mp4',{headers:{range:'bytes=99-1'}})).status,416)
  const reg=email=>call('','register',{email,password:'p'.repeat(14),invite})
  const a=(await reg('a@test.com')).cookie,b=(await reg('b@test.com')).cookie
  assert(a&&b&&a!==b)
@@ -92,4 +102,16 @@ test('simulador, acesso por convite e login',async()=>{
  $('topic2').onclick();assert.equal($('discountText').textContent,'32% OFF')
  join.onclick();assert($('invite').required&&$('entry').open)
  $('access').onclick();assert($('inviteBox').hidden&&!$('invite').required)
+})
+
+test('capítulos do tutorial e pausa ao fechar',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const html=readFileSync('public/index.html','utf8')
+ const buttons=[...html.matchAll(/data-time="(\d+)"/g)].map(m=>({dataset:{time:m[1]},setAttribute(k,v){this.current=v}}))
+ const play={play:async()=>{},scrollIntoView(){},pause(){this.paused=true}}
+ const setup={addEventListener(k,fn){this.toggle=fn}}
+ const app=readFileSync('public/app.js','utf8')
+ new Function('$',app.slice(app.indexOf('const lesson=')))(id=>({lessonVideo:play,setup,chapters:{querySelectorAll:()=>buttons}})[id])
+ assert.deepEqual(buttons.map(b=>{b.onclick();play.ontimeupdate();assert.equal(b.current,'true');return play.currentTime}),[0,6,12,18,36,48,60])
+ setup.toggle();assert(play.paused)
 })

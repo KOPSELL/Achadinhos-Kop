@@ -198,3 +198,15 @@ bind('activate',async()=>{if(dirty)return tell('Salve as alterações primeiro.'
 bind('pause',async()=>stats(await api('pause')))
 api('me').then(enter).catch(()=>{})
 setInterval(async()=>{if(!$('panel').hidden&&!document.hidden&&active){try{stats(await api('me'));if(dirty)change()}catch{}}},30000)
+const lesson=$('lessonVideo')
+const chapters=[...$('chapters').querySelectorAll('button')]
+for(const button of chapters)button.onclick=()=>{
+ lesson.currentTime=Number(button.dataset.time)
+ lesson.play().catch(()=>tell('Toque em reproduzir ou abra o vídeo em outra aba.'))
+ lesson.scrollIntoView({block:'center'})
+}
+lesson.ontimeupdate=()=>{
+ const current=chapters.filter(b=>Number(b.dataset.time)<=lesson.currentTime).pop()
+ for(const b of chapters)b.setAttribute('aria-current',String(b===current))
+}
+$('setup').addEventListener('toggle',()=>{if(!$('setup').open)lesson.pause()})

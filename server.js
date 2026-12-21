@@ -82,6 +82,26 @@ async function tick(){
  }}finally{running=false}
 }
 const assets=new Map(['index.html','app.js','style.css'].map(p=>['/'+p,readFileSync('public/'+p)]))
+const video=readFileSync('public/guia.mp4'),cover=readFileSync('public/guia.png')
+function serveGuide(req,res,path){
+ const movie=path==='/guia.mp4',buf=movie?video:cover,size=buf.length
+ res.setHeader('Content-Type',movie?'video/mp4':'image/png')
+ res.setHeader('Cache-Control','public, max-age=3600')
+ res.setHeader('Accept-Ranges','bytes')
+ let start=0,end=size-1,status=200
+ if(req.headers.range && req.method==='GET'){
+  const m=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range)
+  if(!m||(!m[1]&&!m[2]))start=size
+  else if(!m[1])start=Math.max(0,size-Number(m[2]))
+  else{start=Number(m[1]);if(m[2])end=Math.min(end,Number(m[2]))}
+  if(start>end){res.writeHead(416,{'Content-Range':'bytes */'+size});return res.end()}
+  res.setHeader('Content-Range','bytes '+start+'-'+end+'/'+size)
+  status=206
+ }
+ res.setHeader('Content-Length',String(end-start+1))
+ res.writeHead(status)
+ return res.end(req.method==='HEAD'?undefined:buf.subarray(start,end+1))
+}
 const attempts=new Map()
 setInterval(()=>attempts.clear(),600000).unref()
 export async function handle(req,res){
@@ -91,6 +111,7 @@ export async function handle(req,res){
  try{
  const pathname=req.url.split('?',1)[0]
  const path=pathname==='/'?'/index.html':pathname
+ if(['GET','HEAD'].includes(req.method)&&['/guia.mp4','/guia.png'].includes(path))return serveGuide(req,res,path)
  if(req.method==='GET'&&assets.has(path)){
   res.setHeader('Content-Type',(path.endsWith('html')?'text/html':path.endsWith('css')?'text/css':'application/javascript')+'; charset=utf-8')
   return res.end(assets.get(path))
