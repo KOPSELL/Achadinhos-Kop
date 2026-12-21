@@ -13,7 +13,35 @@ function bind(id,fn,event='onclick'){
 }
 let configured=false,connected=false,accepted=0
 const searches=()=>new Set($('terms').value.split(/[,\n]/).map(x=>x.trim()).filter(Boolean))
+const manual=[...$('setup').querySelectorAll('input')]
+const indicators=[...$('setup').querySelectorAll('[role=img]')]
+let mask=0
+function renderSetup(){
+ let total=0
+ manual.forEach((input,i)=>{input.checked=!!(mask&(1<<i));if(input.checked)total++})
+ indicators.forEach((el,i)=>{
+  const ok=[configured,connected,active][i]
+  el.classList.toggle('ready',ok)
+  el.textContent=ok?'✓':'–'
+  el.setAttribute('aria-label',ok?'Concluído':'Pendente')
+  if(ok)total++
+ })
+ $('doneCount').textContent=total+' de 7'
+ $('setupBar').value=total
+}
+manual.forEach((input,step)=>input.onchange=async()=>{
+ const done=input.checked
+ manual.forEach(c=>c.disabled=true)
+ try{mask=(await api('tutorial',{step,done})).tutorial}
+ catch{tell('Não foi possível salvar a etapa. Tente novamente.')}
+ finally{manual.forEach(c=>c.disabled=false);renderSetup()}
+})
+$('setup').querySelectorAll('a[href^="#"]').forEach(link=>link.onclick=()=>{
+ const target=$(link.hash.slice(1))
+ if(target.tagName==='DETAILS'){$('credentials').open=true;target.open=true}
+})
 function guide(){
+ renderSetup()
  const terms=searches()
  let line
  if(active&&!dirty)line=accepted>0?['Cada achadinho é uma nova oportunidade.','Confira na prévia se as próximas ofertas combinam com seu público.']:['Você escolheu os temas. Agora é com o robô!','A primeira busca vai seguir o horário que você definiu.']
@@ -68,6 +96,8 @@ async function state(){
  else{$('groupBox').hidden=true;number=''}
 }
 async function enter(d){
+ mask=d.tutorial||0
+ $('setup').open=!mask&&!d.configured&&!d.active
  $('entry').close();$('access').hidden=true
  $('panel').hidden=$('exit').hidden=false;$('auth').hidden=true;$('account').textContent=d.email
  $('password').value=$('invite').value=''

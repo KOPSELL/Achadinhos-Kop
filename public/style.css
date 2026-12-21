@@ -152,3 +152,16 @@ body:has(#auth:not([hidden])) header{background:transparent;border-bottom:1px so
  .robot-head svg{width:52px;height:52px}
  .finish{padding:28px 0}
 }
+
+#setup{background:white;border:1px solid #d9e4de;border-radius:18px;padding:16px 20px;margin-bottom:20px}
+#setup summary{cursor:pointer;font-weight:650;color:#20493d}
+#doneCount{float:right;font-size:14px;color:#006b50}
+#setupBar{display:block;width:100%;height:10px;margin-top:10px;accent-color:#007959}
+#setup p{margin:10px 0;font-size:14px}
+#setup .step{display:flex;gap:12px;padding:12px 0;border-top:1px solid #edf0ec}
+#setup .step>input,#setup .step>span{flex:none;width:20px;height:20px;margin:2px 0;accent-color:#007959}
+#setup .step>span{border-radius:50%;background:#edf1ee;text-align:center;line-height:20px}
+#setup .step>span.ready{background:#007959;color:white}
+#setup .step details{flex:1;min-width:0}
+#setup a{font-weight:650;color:#a2340e}
+#setup :focus-visible{outline:2px solid #007959;outline-offset:3px}

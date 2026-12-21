@@ -13,6 +13,8 @@ const dir=env.DATA_DIR||'data'
 mkdirSync(dir,{recursive:true})
 const db=new DatabaseSync(dir+'/achados.sqlite')
 db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE,pw TEXT,box TEXT,session TEXT,expires INTEGER,active INTEGER DEFAULT 0,due INTEGER DEFAULT 0,idx INTEGER DEFAULT 0,note TEXT DEFAULT ""); CREATE TABLE IF NOT EXISTS history(uid TEXT,gid TEXT,product TEXT,stamp INTEGER,status TEXT,PRIMARY KEY(uid,gid,product))'.replace('DEFAULT ""',"DEFAULT ''"))
+db.exec('CREATE TABLE IF NOT EXISTS onboarding(uid TEXT PRIMARY KEY, mask INTEGER NOT NULL DEFAULT 0)')
+const progress=id=>sql('SELECT mask FROM onboarding WHERE uid=?').get(id)?.mask??0
 const sql=s=>db.prepare(s)
 function seal(obj){
  const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',key,iv),payload=Buffer.concat([c.update(JSON.stringify(obj)),c.final()])
@@ -31,7 +33,7 @@ async function exclusive(id,fn){
 const get=id=>sql('SELECT * FROM users WHERE id=?').get(id)
 function summary(u){
  const a=open(u.box)
- return {email:u.email,configured:!!a.keys,active:!!u.active,config:a.config,note:u.note,due:u.due,accepted:sql("SELECT count(*) AS n FROM history WHERE uid=? AND status='ok'").get(u.id).n}
+ return {tutorial:progress(u.id),email:u.email,configured:!!a.keys,active:!!u.active,config:a.config,note:u.note,due:u.due,accepted:sql("SELECT count(*) AS n FROM history WHERE uid=? AND status='ok'").get(u.id).n}
 }
 function pause(id,msg){sql('UPDATE users SET active=0,note=? WHERE id=?').run(msg,id)}
 function save(id,a){sql('UPDATE users SET box=?,active=0,idx=0,note=? WHERE id=?').run(seal(a),'Configuração salva. Robô pausado.',id)}
@@ -123,6 +125,12 @@ export async function handle(req,res){
  if(!u)return respond({error:'Entre novamente.'},401)
  const id=u.id
  if(action==='logout'){sql('UPDATE users SET session=NULL WHERE id=?').run(id);return respond({})}
+ if(action==='tutorial'){
+  if(!Number.isInteger(b.step)||b.step<0||b.step>3||typeof b.done!=='boolean')return respond({error:'Etapa inválida.'},400)
+  const bit=1<<b.step,mask=b.done?progress(id)|bit:progress(id)&~bit
+  sql('INSERT OR REPLACE INTO onboarding(uid,mask) VALUES(?,?)').run(id,mask)
+  return respond({tutorial:mask})
+ }
  if(action==='me')return respond(summary(u))
  if(action==='pause'){pause(id,'Pausado pelo usuário.');return respond(summary(get(id)))}
  return respond(await exclusive(id,async()=>{

@@ -39,6 +39,13 @@ test('duas contas, QR, credenciais, grupo, deduplicação e pausa',async()=>{
  const reg=email=>call('','register',{email,password:'p'.repeat(14),invite})
  const a=(await reg('a@test.com')).cookie,b=(await reg('b@test.com')).cookie
  assert(a&&b&&a!==b)
+ assert((await call('','tutorial',{step:0,done:true})).error)
+ assert((await call(a,'tutorial',{step:4,done:true})).error)
+ assert.equal((await call(a,'tutorial',{step:3,done:true})).tutorial,8)
+ await call(a,'tutorial',{step:0,done:true})
+ assert.equal((await call(a,'me')).tutorial,9)
+ assert.equal((await call(b,'me')).tutorial,0)
+ assert.equal((await call(a,'tutorial',{step:0,done:false})).tutorial,8)
  assert((await call(a,'pair')).qr)
  const group=await call(a,'groups')
  assert(group.number)
@@ -50,6 +57,8 @@ test('duas contas, QR, credenciais, grupo, deduplicação e pausa',async()=>{
  assert((await call(a,'save',params)).config)
  for(let i=0;i<2;i++){
  assert((await call(a,'activate',{confirm:true})).active)
+ await call(a,'tutorial',{step:2,done:!i})
+ assert((await call(a,'me')).active)
  assert.equal((await fetch(root+'/tick',{method:'POST',headers:{'x-cron-token':secret}})).status,202)
  await wait(150)
  assert.equal((await call(a,'me')).accepted,1)
