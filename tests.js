@@ -115,3 +115,13 @@ test('capítulos do tutorial e pausa ao fechar',async()=>{
  assert.deepEqual(buttons.map(b=>{b.onclick();play.ontimeupdate();assert.equal(b.current,'true');return play.currentTime}),[0,6,12,18,36,48,60])
  setup.toggle();assert(play.paused)
 })
+
+test('tutorial fechado no primeiro acesso e em contas existentes',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const html=readFileSync('public/index.html','utf8'),app=readFileSync('public/app.js','utf8')
+ assert(html.includes('<details id="setup">'))
+ assert(html.includes('Tem dúvidas? Ver tutorial em vídeo'))
+ assert(html.indexOf('id="lessonVideo"')<html.indexOf('id="checklist"'))
+ assert(html.includes('</details></details>\n<section class="summary">'))
+ assert.deepEqual(app.split('\n').filter(line=>line.includes("$('setup').open=")).map(x=>x.trim()),["$('setup').open=false"])
+})

@@ -63,9 +63,9 @@
 <dialog id="entry" aria-labelledby="title"><button id="dismissLogin" aria-label="Fechar">×</button><form id="login"><h2 id="title">Entrar no painel</h2><label>E-mail<input type="email" id="email" autocomplete="username" required></label><label>Senha<input type="password" id="password" autocomplete="current-password" minlength="12" placeholder="Mínimo de 12 caracteres" required></label><label hidden id="inviteBox">Código de convite<input id="invite" type="password"></label><button id="enter">Entrar →</button><button type="button" id="toggle" class="soft">Criar conta com convite</button></form><p id="formError" role="alert"></p></dialog>
 </section>
 <div hidden id="panel"><div class="bar"><div><small id="account"></small><h1>Meu robô</h1></div><span id="badge"></span></div>
-<div id="encourage"><strong id="motto">Toda boa oferta começa com uma escolha.</strong><span id="hint">Configure seu robô no seu ritmo.</span></div><section class="summary"><div><small>ENVIOS ACEITOS</small><h2 id="total"></h2></div><div><small>ATIVIDADE</small><p id="last"></p></div><button id="pause">Pausar robô</button></section>
+<div id="encourage"><strong id="motto">Toda boa oferta começa com uma escolha.</strong><span id="hint">Configure seu robô no seu ritmo.</span></div>
 <details id="setup">
-<summary>Guia de configuração <span id="doneCount" aria-live="polite"></span><progress id="setupBar" aria-label="Progresso da configuração" max="7" value="0"></progress></summary>
+<summary><span aria-hidden="true">▶</span> Tem dúvidas? Ver tutorial em vídeo</summary>
 <div class="lesson">
 <video id="lessonVideo" controls playsinline preload="none" width="960" height="960" poster="/guia.png" src="/guia.mp4" aria-label="Tutorial visual da Shopee e do Achadinhos Kop"></video>
 <div><h3>Da inscrição ao primeiro envio</h3>
@@ -81,6 +81,7 @@
 </div>
 <a href="/guia.mp4" target="_blank" rel="noopener">Abrir vídeo em outra aba ↗</a></div>
 </div>
+<details id="checklist"><summary>Checklist de configuração <span id="doneCount" aria-live="polite"></span><progress id="setupBar" aria-label="Progresso da configuração" max="7" value="0"></progress></summary>
 <p>Marque as quatro primeiras etapas conforme avançar na Shopee. As três últimas acompanham o estado atual do robô.</p>
 <div class="step"><input type="checkbox" aria-label="Criar conta de afiliado"><details><summary>1. Criar conta de afiliado</summary><p>Entre com sua conta Shopee, faça a inscrição no programa e acompanhe a aprovação.</p><a href="https://affiliate.shopee.com.br/" target="_blank" rel="noopener noreferrer">Abrir portal ↗</a></details></div>
 <div class="step"><input type="checkbox" aria-label="Completar o cadastro"><details><summary>2. Completar o cadastro</summary><p>Em Minha conta, confira seus dados de contato e resolva as pendências indicadas pela Shopee.</p><a href="https://affiliate.shopee.com.br/" target="_blank" rel="noopener noreferrer">Ver portal ↗</a></details></div>
@@ -89,10 +90,11 @@
 <div class="step"><span role="img"></span><details><summary>5. Validar App ID e Secret</summary><p>Após a aprovação, abra “Abrir API” no portal. Copie as duas credenciais, cole em Shopee Afiliados e clique em “Validar e salvar”.</p><a href="#credentials">Conectar Shopee ↗</a></details></div>
 <div class="step"><span role="img"></span><details><summary>6. Conectar o WhatsApp</summary><p>Gere o QR Code. No WhatsApp do celular, abra Aparelhos conectados, toque em Conectar aparelho e leia o código. Selecione grupos que permitem ofertas.</p><a href="#state">Ir ao WhatsApp ↗</a></details></div>
 <div class="step"><span role="img"></span><details><summary>7. Ativar o robô</summary><p>Escolha os temas, ajuste horários e desconto e veja a prévia. Salve as alterações. Ao confirmar “Ativar robô”, você autoriza envios reais aos grupos selecionados.</p><a href="#terms">Escolher temas ↗</a></details></div>
-</details>
+</details></details>
+<section class="summary"><div><small>ENVIOS ACEITOS</small><h2 id="total"></h2></div><div><small>ATIVIDADE</small><p id="last"></p></div><button id="pause">Pausar robô</button></section>
 <section class="grid"><div><article><h2><b>1</b> WhatsApp</h2><p id="state">Consultando…</p><button id="pair">Conectar por QR Code</button><button class="soft" hidden id="disconnect">Desconectar</button><div hidden id="qrbox"><img id="qr" alt="Código para parear o WhatsApp"><p>No celular, abra Aparelhos conectados e toque em Conectar aparelho. Se expirar, gere outro código.</p></div>
 <div hidden id="groupBox"><div class="bar"><h3>Grupos de destino</h3><button class="soft" id="refresh">Atualizar</button></div><input id="search" type="search" placeholder="Buscar grupo" aria-label="Buscar grupo"><div id="groups"></div><p id="count"></p></div></article>
-<article><h2><b>2</b> Shopee Afiliados</h2><p id="keys"></p><details id="credentials" open><summary>Dados da Shopee</summary><details class="api-help">
+<article><h2><b>2</b> Shopee Afiliados</h2><p id="keys"></p><details id="credentials"><summary>Dados da Shopee</summary><details class="api-help">
 <summary>Onde encontro o App ID e o Secret?</summary>
 <div>
 <a href="https://affiliate.shopee.com.br/open_api" target="_blank" rel="noopener noreferrer">Abrir API da Shopee ↗</a>
@@ -119,9 +121,9 @@
 <p><strong>Já fez o pedido?</strong> Aguarde a resposta da Shopee. Após a aprovação, abra <strong>Abrir API</strong> no portal e volte aqui para preencher o App ID e o Secret.</p>
 </div></details>
 <form id="connect"><label>App ID<input id="appId" required inputmode="numeric"></label><label>Secret<input type="password" id="secret" autocomplete="off" required></label><button>Validar e salvar</button></form></details></article></div>
-<div><article><h2><b>3</b> O que buscar?</h2><p>Escolha um tema ou escreva o que seu público gosta.</p><div id="chips"></div>
-<label>Buscas separadas por vírgula<textarea id="terms" rows="2" placeholder="air fryer, fone bluetooth, tênis"></textarea></label>
+<div><article><h2><b>3</b> O que buscar?</h2><div id="chips"></div>
+<label>Temas separados por vírgula<textarea id="terms" rows="2" placeholder="air fryer, fone bluetooth, tênis"></textarea></label>
 <details id="schedule"><summary id="scheduleLabel">Horários e desconto</summary><div class="cols"><label>Desconto mínimo (%)<input id="min" type="number" min="0" max="90"></label><label>Intervalo<select id="interval"><option value="10">10 minutos</option><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="60">1 hora</option><option value="120">2 horas</option></select></label><label>Início (hora)<input type="number" min="0" max="23" id="start"></label><label>Fim (hora)<input type="number" min="1" max="24" id="end"></label></div><p>Horário de Brasília. O robô alterna as buscas e evita repetir produtos no mesmo grupo.</p></details>
 <button class="soft" id="preview">Ver ofertas sem enviar</button><div id="items"></div></article>
-<article><h2><b>4</b> Revisar e ativar</h2><p>Use somente grupos que permitem ofertas. Salvar alterações pausa o robô até a próxima ativação.</p><div class="bar"><button class="soft" id="save">Salvar alterações</button><button id="activate">Ativar robô</button></div></article></div></section></div>
+<article><h2><b>4</b> Revisar e ativar</h2><p>Use grupos que permitem ofertas. Salvar pausa o robô.</p><div class="bar"><button class="soft" id="save">Salvar alterações</button><button id="activate">Ativar robô</button></div></article></div></section></div>
 <div id="notice" role="status" hidden></div></main><script src="/app.js"></script></body></html>

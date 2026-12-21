@@ -59,12 +59,12 @@ function guide(){
 }
 function stats(d){
  active=d.active;$('badge').textContent=active?'● Ativo':'Pausado';$('badge').className=active?'on':''
- $('last').textContent=d.note||'Configure sua primeira busca.';$('total').textContent=d.accepted
+ $('last').textContent=d.note||'Sem envios ainda.';$('total').textContent=d.accepted
  $('pause').hidden=!active;$('activate').hidden=active
- if(configured!==d.configured)$('credentials').open=!d.configured
+ if(d.configured&&!configured)$('credentials').open=false
  configured=d.configured;accepted=d.accepted
  $('credentials').querySelector('summary').textContent=configured?'Alterar credenciais':'Conectar Shopee'
- $('keys').textContent=configured?'Credenciais salvas.':'Use os dados da sua conta de afiliado.'
+ $('keys').textContent=configured?'Credenciais salvas.':'Aguardando conexão.'
  guide()
 }
 function count(){$('count').textContent=ids.size+(ids.size===1?' grupo selecionado':' grupos selecionados');guide()}
@@ -97,7 +97,7 @@ async function state(){
 }
 async function enter(d){
  mask=d.tutorial||0
- $('setup').open=!mask&&!d.configured&&!d.active
+ $('setup').open=false
  $('entry').close();$('access').hidden=true
  $('panel').hidden=$('exit').hidden=false;$('auth').hidden=true;$('account').textContent=d.email
  $('password').value=$('invite').value=''
