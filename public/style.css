@@ -50,3 +50,55 @@ body:has(#auth:not([hidden])) header{background:transparent;border-bottom:1px so
  #login{padding:20px}
  #login h2{font-size:21px}
 }
+
+#auth{display:block;max-width:none}
+#access,#existing{background:transparent;color:#fff;border:1px solid #ffffff56;padding:9px 18px;font-size:15px}
+#access span,.join span{margin-left:8px}
+.hero{display:grid;grid-template-columns:1.2fr 1fr;align-items:center;gap:5%;padding:28px 0 60px;color:#fffaf1}
+.pitch small,#steps small{color:#ffa277;letter-spacing:1.8px}
+.pitch h1{font-size:clamp(38px,4.6vw,62px);line-height:1.04;letter-spacing:-.052em;margin:22px 0}
+.pitch i{color:#ff9965}
+.pitch p{color:#dfede7;font-size:18px;max-width:455px;margin-bottom:24px}
+.join{background:#ff925a;color:#221d13;padding:16px 20px;font-size:16px;font-weight:750;box-shadow:0 6px 28px #ff6d271f}
+.pitch a{color:#fafaf5;padding:12px;display:inline-block;text-underline-offset:4px}
+.estimate{background:#fffaf1;color:#183832;border-radius:28px;padding:clamp(22px,3vw,36px);box-shadow:0 16px 60px #08191366;min-width:0}
+.cap,.controls label{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.cap h2{font-size:22px;margin:0;letter-spacing:-.6px}
+.cap small{background:#ffe3cc;padding:5px 10px;color:#963609;border-radius:22px;letter-spacing:1px}
+.estimate p{margin:20px 0 0}
+#monthly{display:block;font-weight:800;font-size:clamp(32px,3.9vw,52px);line-height:1.2;letter-spacing:-.055em;color:#12624b;overflow-wrap:anywhere}
+#breakdown{color:#466259;font-size:14px;margin-top:5px}
+.controls{border-top:1px solid #dfded1;padding-top:16px;margin-top:20px}
+.controls strong{font-size:16px;color:#ac370c}
+.controls input[type=range]{padding:0;cursor:pointer;accent-color:#ce4610;height:25px;margin:2px 0 10px}
+.estimate .fine{font-size:13px;line-height:1.45;margin:5px 0 0}
+#steps{border-top:1px solid #ffffff2e;padding:38px 0 25px;color:white}
+#steps h2{font-size:clamp(25px,3vw,34px);letter-spacing:-1px;line-height:1.15}
+.how{display:grid;grid-template-columns:repeat(3,1fr);gap:32px;margin:28px 0}
+.how h3{margin:6px 0;font-size:18px}
+.how p{color:#d2dfda;margin:0}
+#existing{margin-left:12px;border:none}
+#entry{border:none;background:#fffcf7;color:#172929;padding:0;border-radius:22px;width:min(440px,92vw);max-height:90svh}
+#entry::backdrop{background:#071a17c9;backdrop-filter:blur(5px)}
+#dismissLogin{position:absolute;right:12px;top:8px;background:transparent;color:#173933;font-size:24px;line-height:1}
+#login{border:none;box-shadow:none}
+#title{margin-right:28px;line-height:1.2}
+#formError{margin:0;padding:0 24px 22px;color:#a52b05}
+#formError:empty{display:none}
+@media(max-width:820px){
+.hero{grid-template-columns:1fr;padding:8px 0 34px;gap:24px}
+#auth{max-width:540px;margin:auto}
+.pitch h1{font-size:clamp(32px,8vw,46px);margin:12px 0}
+.pitch p{font-size:16px;margin:0 0 12px}
+.how{grid-template-columns:1fr;gap:20px}
+.estimate{border-radius:20px}
+.cap h2{font-size:19px}
+#monthly{font-size:clamp(32px,9vw,46px)}
+#access{padding:8px 12px}
+}
+@media(max-width:460px){
+.join,#existing{width:100%;margin:4px 0}
+.pitch a{display:none}
+#access span{display:none}
+#entry #login{padding:26px 18px}
+}

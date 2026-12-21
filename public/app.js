@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id)
 let signup=false,number='',ids=new Set(),timer,qrTimer,dirty=false,active=false
-function tell(text){clearTimeout(timer);$('notice').textContent=text;$('notice').hidden=false;timer=setTimeout(()=>$('notice').hidden=true,6500)}
+function tell(text){if($('entry').open){$('formError').textContent=text;return}clearTimeout(timer);$('notice').textContent=text;$('notice').hidden=false;timer=setTimeout(()=>$('notice').hidden=true,6500)}
 async function api(action,data={}){
  const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...data})})
  const d=await r.json()
@@ -68,13 +68,46 @@ async function state(){
  else{$('groupBox').hidden=true;number=''}
 }
 async function enter(d){
+ $('entry').close();$('access').hidden=true
  $('panel').hidden=$('exit').hidden=false;$('auth').hidden=true;$('account').textContent=d.email
  $('password').value=$('invite').value=''
  for(const k of ['interval','min','start','end'])$(k).value=d.config[k]
  $('terms').value=d.config.terms.join(', ');ids=new Set(d.config.ids);number=d.config.number||''
  stats(d);try{await state()}catch(e){$('state').textContent=e.message}
 }
-$('toggle').onclick=()=>{signup=!signup;$('inviteBox').hidden=!signup;$('title').textContent=signup?'Criar conta':'Entrar no painel';$('enter').textContent=signup?'Cadastrar':'Entrar →';$('toggle').textContent=signup?'Já tenho conta':'Criar conta com convite'}
+function setSignup(next){
+ signup=next
+ $('formError').textContent=''
+ $('inviteBox').hidden=!signup
+ $('invite').required=signup
+ $('password').autocomplete=signup?'new-password':'current-password'
+ $('title').textContent=signup?'Criar conta com convite':'Entrar no painel'
+ $('enter').textContent=signup?'Criar minha conta →':'Entrar →'
+ $('toggle').textContent=signup?'Já tenho conta':'Criar conta com convite'
+}
+function openLogin(next){
+ setSignup(next)
+ $('entry').showModal()
+ $('email').focus()
+}
+$('access').onclick=$('existing').onclick=()=>openLogin(false)
+for(const button of document.querySelectorAll('.join'))button.onclick=()=>openLogin(true)
+$('toggle').onclick=()=>setSignup(!signup)
+$('dismissLogin').onclick=()=>$('entry').close()
+$('entry').onclose=()=>{$('password').value=$('invite').value=''}
+const brl=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'})
+function simulate(){
+ const sales=Number($('sales').value),ticket=Number($('ticket').value),rate=Number($('rate').value)
+ const amount=ticket*rate/100
+ $('monthly').textContent=brl.format(amount*sales*30)
+ $('breakdown').textContent=brl.format(amount)+' por venda · '+sales*30+' vendas no mês'
+ $('salesValue').textContent=sales
+ $('ticketValue').textContent=brl.format(ticket)
+ $('rateValue').textContent=rate.toLocaleString('pt-BR')+'%'
+ for(const id of ['sales','ticket','rate'])$(id).setAttribute('aria-valuetext',$(id+'Value').textContent)
+}
+for(const id of ['sales','ticket','rate'])$(id).oninput=simulate
+simulate()
 bind('login',async()=>enter(await api(signup?'register':'login',{email:$('email').value,password:$('password').value,invite:$('invite').value})),'onsubmit')
 bind('exit',async()=>{await api('logout');location.reload()})
 bind('refresh',groups)

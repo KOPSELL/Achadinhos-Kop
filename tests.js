@@ -58,3 +58,23 @@ test('duas contas, QR, credenciais, grupo, deduplicação e pausa',async()=>{
  assert.equal((await call(b,'me')).accepted,0)
  }finally{global.fetch=original}
 })
+test('simulador, acesso por convite e login',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const html=readFileSync('public/index.html','utf8'),app=readFileSync('public/app.js','utf8')
+ const elements={}
+ for(const [,id] of html.matchAll(/id="([^"]+)"/g)){
+  assert(!elements[id],id)
+  elements[id]={value:'',setAttribute(){},focus(){},showModal(){this.open=true}}
+ }
+ const $=id=>elements[id]
+ for(const [,id] of app.matchAll(/\$\('([^']+)'\)/g))assert($(id),id)
+ const join={}
+ Object.assign($('sales'),{value:3});$('ticket').value=100;$('rate').value=8
+ const init=app.slice(app.indexOf('function setSignup'),app.indexOf("bind('login'"))
+ new Function('$','document','let signup=false;'+init)($,{querySelectorAll:()=>[join]})
+ assert.match($('monthly').textContent,/720,00/)
+ $('sales').value=0;$('sales').oninput();assert.match($('monthly').textContent,/\s0,00/)
+ $('sales').value=2;$('rate').value=3.5;$('rate').oninput();assert.match($('monthly').textContent,/210,00/)
+ join.onclick();assert($('invite').required&&$('entry').open)
+ $('access').onclick();assert($('inviteBox').hidden&&!$('invite').required)
+})

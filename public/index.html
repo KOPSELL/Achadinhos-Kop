@@ -1,7 +1,38 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Achadinhos Kop</title><link rel="stylesheet" href="/style.css"></head>
-<body><header><nav><strong><b>↗</b> Achadinhos <i>Kop</i></strong><button hidden id="exit" class="soft">Sair</button></nav></header>
-<main><section id="auth"><div class="intro"><small>KOPCODE / AFILIADOS</small><h1>Achou uma oferta?<br><i>Seu grupo vai saber.</i></h1><p>Escolha os produtos e os grupos. O robô busca ofertas na Shopee e envia seu link de afiliado pelo WhatsApp.</p></div>
-<form id="login"><h2 id="title">Entrar no painel</h2><label>E-mail<input type="email" id="email" autocomplete="username" required></label><label>Senha<input type="password" id="password" autocomplete="current-password" minlength="12" placeholder="Mínimo de 12 caracteres" required></label><label hidden id="inviteBox">Código de convite<input id="invite" type="password"></label><button id="enter">Entrar →</button><button type="button" id="toggle" class="soft">Criar conta com convite</button></form></section>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Achadinhos Kop | Ofertas da Shopee no WhatsApp</title><meta name="description" content="Simule suas comissões de afiliado e automatize ofertas da Shopee nos grupos que você escolher no WhatsApp."><link rel="stylesheet" href="/style.css"></head>
+<body><header><nav><strong><b>↗</b> Achadinhos <i>Kop</i></strong><button id="access">Entrar <span aria-hidden="true">↗</span></button><button hidden id="exit" class="soft">Sair</button></nav></header>
+<main><section id="auth">
+<div class="hero">
+<div class="pitch">
+<small>PARA AFILIADOS DA SHOPEE</small>
+<h1>Você escolhe o nicho.<br><i>O robô busca as ofertas.</i></h1>
+<p>Divulgue achadinhos da Shopee nos seus grupos de WhatsApp com seu link de afiliado, nos horários que você escolher.</p>
+<button class="join">Criar conta com convite <span aria-hidden="true">→</span></button>
+<a href="#steps">Como funciona?</a>
+</div>
+<div class="estimate" id="simulator">
+<div class="cap"><h2>Simule seus ganhos</h2><small>30 DIAS</small></div>
+<p>Comissão estimada na Shopee</p>
+<output id="monthly" for="sales ticket rate" aria-live="polite">R$ 720,00</output>
+<div id="breakdown">R$ 8,00 por venda · 90 vendas no mês</div>
+<div class="controls">
+<label for="sales">Vendas válidas por dia <strong id="salesValue">3</strong></label>
+<input type="range" id="sales" min="0" max="30" value="3">
+<label for="ticket">Valor médio da venda <strong id="ticketValue">R$ 100,00</strong></label>
+<input type="range" id="ticket" min="10" max="1000" step="5" value="100">
+<label for="rate">Comissão por venda <strong id="rateValue">8%</strong></label>
+<input type="range" id="rate" min="0" max="30" step="0.5" value="8">
+</div>
+<p class="fine">Exemplo hipotético. Ajuste os valores ao seu cenário. As comissões variam por oferta e não há garantia de ganhos.</p>
+</div></div>
+<div id="steps"><h2>Do produto ao grupo em três passos</h2>
+<div class="how">
+<div><small>01</small><h3>Conecte suas contas</h3><p>Leia o QR Code do WhatsApp e informe o App ID e o Secret da API de afiliados da Shopee.</p></div>
+<div><small>02</small><h3>Escolha o que divulgar</h3><p>Defina temas, desconto mínimo e grupos autorizados. Veja uma prévia antes de enviar.</p></div>
+<div><small>03</small><h3>Ative o robô</h3><p>Escolha horários e intervalos. O robô envia seu link e evita repetir o produto no mesmo grupo.</p></div>
+</div><button class="join">Começar com meu convite →</button>
+<button id="existing">Já tenho conta</button></div>
+<dialog id="entry" aria-labelledby="title"><button id="dismissLogin" aria-label="Fechar">×</button><form id="login"><h2 id="title">Entrar no painel</h2><label>E-mail<input type="email" id="email" autocomplete="username" required></label><label>Senha<input type="password" id="password" autocomplete="current-password" minlength="12" placeholder="Mínimo de 12 caracteres" required></label><label hidden id="inviteBox">Código de convite<input id="invite" type="password"></label><button id="enter">Entrar →</button><button type="button" id="toggle" class="soft">Criar conta com convite</button></form><p id="formError" role="alert"></p></dialog>
+</section>
 <div hidden id="panel"><div class="bar"><div><small id="account"></small><h1>Meu robô</h1></div><span id="badge"></span></div>
 <div id="encourage"><strong id="motto">Toda boa oferta começa com uma escolha.</strong><span id="hint">Configure seu robô no seu ritmo.</span></div><section class="summary"><div><small>ENVIOS ACEITOS</small><h2 id="total"></h2></div><div><small>ATIVIDADE</small><p id="last"></p></div><button id="pause">Pausar robô</button></section>
 <section class="grid"><div><article><h2><b>1</b> WhatsApp</h2><p id="state">Consultando…</p><button id="pair">Conectar por QR Code</button><button class="soft" hidden id="disconnect">Desconectar</button><div hidden id="qrbox"><img id="qr" alt="Código para parear o WhatsApp"><p>No celular, abra Aparelhos conectados e toque em Conectar aparelho. Se expirar, gere outro código.</p></div>
