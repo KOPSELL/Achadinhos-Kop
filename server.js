@@ -87,7 +87,8 @@ export async function handle(req,res){
  res.setHeader('Cache-Control','no-store')
  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'")
  try{
- const path=req.url==='/'?'/index.html':req.url
+ const pathname=req.url.split('?',1)[0]
+ const path=pathname==='/'?'/index.html':pathname
  if(req.method==='GET'&&assets.has(path)){
   res.setHeader('Content-Type',(path.endsWith('html')?'text/html':path.endsWith('css')?'text/css':'application/javascript')+'; charset=utf-8')
   return res.end(assets.get(path))

@@ -23,3 +23,30 @@
 #panel .summary p{overflow-wrap:anywhere}
 #panel .summary>div{min-width:0}
 @media(max-width:550px){#panel h1{font-size:32px}#panel .summary{gap:12px}#panel .summary>div:nth-child(2){flex:1 1 140px}#panel .summary button{width:100%}#panel .bar:first-child>div{max-width:100%}#preview{width:100%}}
+
+body:has(#auth:not([hidden])){min-height:100svh;background:radial-gradient(ellipse at 5% 95%,#264f44 0%,transparent 56%),linear-gradient(115deg,#0e2222,#1b3532)}
+body:has(#auth:not([hidden])) header{background:transparent;border-bottom:1px solid #ffffff1f}
+#auth{grid-template-columns:1.15fr 1fr;gap:6%;min-height:calc(100svh - 195px)}
+.intro{color:#fffaf1}
+.intro small{color:#ffd0ab;letter-spacing:2px}
+.intro h1{font-size:clamp(36px,4.3vw,60px);line-height:1.08;letter-spacing:-.045em;text-wrap:balance}
+.intro i{color:#ff955c}
+.intro p{color:#d4e6dc;line-height:1.6}
+#login{background:#fffcf7;box-shadow:0 24px 60px #0003;margin:0}
+#login h2{font-size:25px;letter-spacing:-.6px}
+#login input{padding:13px}
+#enter{background:#bd380c}
+#toggle{background:transparent;text-decoration:underline;text-underline-offset:4px}
+#panel{padding-bottom:18px}
+#panel article{box-shadow:0 6px 18px #17292908}
+:focus-visible{outline:3px solid #13866e;outline-offset:2px}
+@media(max-width:730px){
+ body:has(#auth:not([hidden])) main{padding:24px 0}
+ nav{height:62px}
+ #auth{min-height:0;max-width:465px;margin:auto}
+ .intro h1{font-size:clamp(29px,7.6vw,36px);margin:8px 0 12px}
+ .intro p{font-size:15px}
+ .intro{margin-bottom:20px}
+ #login{padding:20px}
+ #login h2{font-size:21px}
+}

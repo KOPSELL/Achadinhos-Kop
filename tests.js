@@ -22,7 +22,7 @@ test('duas contas, QR, credenciais, grupo, deduplicação e pausa',async()=>{
  async function fetch(path,options={}){
  const headers={},req={url:path.slice(root.length)||'/',method:options.method||'GET',headers:options.headers||{},setEncoding(){},async *[Symbol.asyncIterator](){yield options.body}}
  const res={setHeader(k,v){headers[k.toLowerCase()]=v},writeHead(status){this.status=status},end(body){this.body=body}}
- await handle(req,res);return {status:res.status,headers:new Headers(headers),json:async()=>JSON.parse(res.body)}
+ await handle(req,res);return {body:res.body,status:res.status,headers:new Headers(headers),json:async()=>JSON.parse(res.body)}
  }
  const wait=ms=>new Promise(r=>setTimeout(r,ms))
  async function call(cookie,action,data={}){
@@ -30,7 +30,12 @@ test('duas contas, QR, credenciais, grupo, deduplicação e pausa',async()=>{
  return {...await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]}
  }
  try{
- for(let i=0;i<50;i++){try{await fetch(root);break}catch{await wait(100)}}
+ for(const [resource,mime] of [['/?ref=teste','text/html'],['/style.css?v=3','text/css'],['/app.js?v=3','application/javascript'],['/style.css','text/css'],['/app.js','application/javascript']]){
+  const response=await fetch(root+resource)
+  assert(response.headers.get('content-type')?.startsWith(mime),resource)
+  assert(response.body.length>100)
+ }
+ assert.equal((await fetch(root+'/server.js?v=3')).status,404)
  const reg=email=>call('','register',{email,password:'p'.repeat(14),invite})
  const a=(await reg('a@test.com')).cookie,b=(await reg('b@test.com')).cookie
  assert(a&&b&&a!==b)
