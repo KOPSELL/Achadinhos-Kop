@@ -97,6 +97,7 @@ async function state(){
  else{$('groupBox').hidden=true;number=''}
 }
 async function enter(d){
+ if(location.search==='?disparos=1'){location.replace('/disparos');return}
  mask=d.tutorial||0
  $('setup').open=false
  $('entry').close();$('access').hidden=true
@@ -197,7 +198,7 @@ bind('preview',async()=>{
 bind('save',async()=>{const d=await api('save',settings());dirty=false;stats(d);tell('Preferências salvas. Ative quando quiser começar.')})
 bind('activate',async()=>{if(dirty)return tell('Salve as alterações primeiro.');if(confirm('Ativar envios reais para '+ids.size+' grupo(s) autorizados do número +'+number+'?'))stats(await api('activate',{confirm:true}))})
 bind('pause',async()=>stats(await api('pause')))
-api('me').then(enter).catch(()=>{})
+api('me').then(enter).catch(()=>{if(location.search==='?disparos=1')openLogin(false)})
 setInterval(async()=>{if(!$('panel').hidden&&!document.hidden&&active){try{stats(await api('me'));if(dirty)change()}catch{}}},30000)
 const lesson=$('lessonVideo')
 const chapters=[...$('chapters').querySelectorAll('button')]

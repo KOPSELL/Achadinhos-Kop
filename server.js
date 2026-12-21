@@ -1,3 +1,4 @@
+import {campaigns} from './campaigns.js'
 import http from 'node:http'
 import {pathToFileURL} from 'node:url'
 import {readFileSync,mkdirSync} from 'node:fs'
@@ -81,7 +82,8 @@ async function tick(){
   if(!locks.has(id))await exclusive(id,()=>processUser(id)).catch(()=>pause(id,'Confira a configuração.'))
  }}finally{running=false}
 }
-const assets=new Map(['index.html','app.js','style.css'].map(p=>['/'+p,readFileSync('public/'+p)]))
+const dispatch=campaigns({sql,db,open,seal,get,exclusive,hash})
+const assets=new Map(['index.html','app.js','style.css','disparos.js'].map(p=>['/'+p,readFileSync('public/'+p)]))
 const video=readFileSync('public/guia.mp4'),cover=readFileSync('public/guia.png')
 function serveGuide(req,res,path){
  const movie=path==='/guia.mp4',buf=movie?video:cover,size=buf.length
@@ -102,6 +104,11 @@ function serveGuide(req,res,path){
  res.writeHead(status)
  return res.end(req.method==='HEAD'?undefined:buf.subarray(start,end+1))
 }
+const dispatchPage=readFileSync('public/disparos.html','utf8')
+function currentUser(req){
+ const cookie=req.headers.cookie?.match(/(?:^|; )ak=([a-f0-9]{48})(?:;|$)/)?.[1]
+ return sql('SELECT * FROM users WHERE session=? AND expires>?').get(hash(cookie||''),Date.now())
+}
 const attempts=new Map()
 setInterval(()=>attempts.clear(),600000).unref()
 export async function handle(req,res){
@@ -112,6 +119,13 @@ export async function handle(req,res){
  const pathname=req.url.split('?',1)[0]
  const path=pathname==='/'?'/index.html':pathname
  if(['GET','HEAD'].includes(req.method)&&['/guia.mp4','/guia.png'].includes(path))return serveGuide(req,res,path)
+ if(path==='/disparos'&&req.method==='GET'){
+  const user=currentUser(req)
+  if(!user){res.writeHead(302,{Location:'/?disparos=1'});return res.end()}
+  res.setHeader('Content-Type','text/html; charset=utf-8')
+  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'")
+  return res.end(dispatchPage.replace('SESSION_MARK',hash('dispatch:'+user.session)))
+ }
  if(req.method==='GET'&&assets.has(path)){
   res.setHeader('Content-Type',(path.endsWith('html')?'text/html':path.endsWith('css')?'text/css':'application/javascript')+'; charset=utf-8')
   return res.end(assets.get(path))
@@ -121,6 +135,10 @@ export async function handle(req,res){
   if(hash(req.headers['x-cron-token']||'')!==hash(env.CRON_SECRET))return respond({},403)
   if(!running)void tick().catch(()=>console.error('Falha no agendamento'))
   return respond({accepted:true},202)
+ }
+ if(path==='/dispatch-events'){
+  let data='';req.setEncoding('utf8');for await(const chunk of req){data+=chunk;check(data.length<100000,'Evento grande.')}
+  return respond({},await dispatch.incoming(JSON.parse(data),req.headers['x-dispatch-key'])?200:403)
  }
  check(path==='/api'&&req.headers.origin===env.APP_URL&&req.headers['content-type']?.startsWith('application/json'),'Confira APP_URL ou a origem da requisição.')
  let raw='';req.setEncoding('utf8');for await(const chunk of req){raw+=chunk;check(raw.length<16000,'Dados muito grandes.')}
@@ -141,10 +159,17 @@ export async function handle(req,res){
   res.setHeader('Set-Cookie','ak='+session+'; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=604800')
   return respond(summary(get(id)))
  }
- const cookie=req.headers.cookie?.match(/(?:^|; )ak=([a-f0-9]{48})(?:;|$)/)?.[1]
- const u=sql('SELECT * FROM users WHERE session=? AND expires>?').get(hash(cookie||''),Date.now())
+ const u=currentUser(req)
  if(!u)return respond({error:'Entre novamente.'},401)
  const id=u.id
+ if(action==='dispatch'){
+  if(b.mark!==hash('dispatch:'+u.session))return respond({info:'Entre novamente.'},401)
+  try{
+   const input=b.input
+   const result=['status','connection','groups','members'].includes(input?.action)?await dispatch.run(id,input):await exclusive(id,()=>dispatch.run(id,input))
+   return respond(result)
+  }catch(e){return respond({info:safe(e)},400)}
+ }
  if(action==='logout'){sql('UPDATE users SET session=NULL WHERE id=?').run(id);return respond({})}
  if(action==='tutorial'){
   if(!Number.isInteger(b.step)||b.step<0||b.step>3||typeof b.done!=='boolean')return respond({error:'Etapa inválida.'},400)
@@ -159,7 +184,7 @@ export async function handle(req,res){
   if(action==='state')return wa.state()
   if(action==='groups')return wa.groups()
   if(action==='pair'){check(!u.active,'Pause antes de conectar.');return wa.pair()}
-  if(action==='disconnect'){pause(id,'Desconectando');await wa.logout();a.config.ids=[];delete a.config.number;save(id,a)}
+  if(action==='disconnect'){check(dispatch.idle(id),'Finalize ou cancele a campanha em Disparos.');pause(id,'Desconectando');await wa.logout();a.config.ids=[];delete a.config.number;save(id,a)}
   else if(action==='keys'){
    const keys={id:String(b.appId||'').trim(),secret:String(b.secret||'').trim()}
    check(/^\d+$/.test(keys.id)&&keys.secret,'Preencha as duas credenciais.')

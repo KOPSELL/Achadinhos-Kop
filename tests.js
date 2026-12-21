@@ -75,6 +75,59 @@ test('duas contas, QR, credenciais, grupo, deduplicação e pausa',async()=>{
  assert(!(await call(a,'pause')).active)
  }
  assert.equal((await call(b,'me')).accepted,0)
+ assert.equal((await fetch(root+'/disparos')).status,302)
+ const page=async cookie=>(await fetch(root+'/disparos',{headers:{cookie}})).body
+ const mark=async cookie=>(await page(cookie)).match(/data-mark="([a-f0-9]+)"/)[1]
+ const ma=await mark(a),mb=await mark(b)
+ assert.notEqual(ma,mb)
+ assert(!(await page(a)).includes('type="password"'))
+ const act=(cookie,input,token=cookie===a?ma:mb)=>call(cookie,'dispatch',{input,mark:token})
+ assert((await act(b,{action:'status'},ma)).info)
+ const mock=global.fetch
+ let sends=0,number=group.number,hook,instance
+ global.fetch=async(url,opt)=>{
+  const ok=x=>({ok:true,json:async()=>x})
+  if(url.includes('fetchInstances')){
+   instance=new URL(url).searchParams.get('instanceName')
+   return ok([{name:instance,ownerJid:number+'@s.whatsapp.net'}])
+  }
+  if(url.includes('/webhook/set/')){hook=JSON.parse(opt.body).webhook;return ok({})}
+  if(url.includes('sendText')){sends++;return ok({key:{id:'ok'}})}
+  return mock(url,opt)
+ }
+ const draft={action:'start',numbers:['5511999991111','5511999992222'],id:crypto.randomUUID(),message:'Teste',delay:30,consent:true,sender:number}
+ assert((await act(a,{...draft,consent:false})).info)
+ assert((await act(a,{...draft,action:'simulate'})).info)
+ assert.equal(sends,0)
+ assert.equal((await act(a,draft)).pending,1)
+ assert.equal(sends,1)
+ assert.equal((await act(b,{action:'status'})).stage,'livre')
+ await act(b,{action:'cancel'})
+ assert.equal((await act(a,{action:'pause'})).pending,1)
+ number='5511988889999'
+ assert((await act(a,{action:'resume',sender:draft.sender})).info)
+ number=group.number
+ const event={instance,data:{key:{fromMe:false,remoteJid:draft.numbers[1]+'@s.whatsapp.net'},message:{conversation:'SAIR'}}}
+ const incoming=headers=>fetch(root+'/dispatch-events',{method:'POST',headers,body:JSON.stringify(event)})
+ assert.equal((await incoming({})).status,403)
+ assert.equal((await incoming(hook.headers)).status,200)
+ await act(a,{action:'cancel'})
+ assert.equal((await act(a,{...draft,id:crypto.randomUUID()})).stage,'finalizada')
+ assert.equal(sends,2)
+ const realNow=Date.now
+ try{
+  const more={...draft,numbers:['5511999993333','5511999994444'],id:crypto.randomUUID()}
+  const queued=await act(a,more)
+  assert.equal(queued.pending,1)
+  assert.equal(sends,3)
+  Date.now=()=>queued.nextAt+1
+  await wait(3250)
+  assert.equal(sends,4)
+  assert.equal((await act(a,{action:'status'})).stage,'finalizada')
+  assert.equal((await act(b,{action:'status'})).ok,0)
+ }finally{Date.now=realNow}
+ await call(a,'logout')
+ assert((await act(a,{action:'status'})).error)
  }finally{global.fetch=original}
 })
 test('simulador, acesso por convite e login',async()=>{
@@ -139,6 +192,25 @@ test('atalho de disparos no topo do painel abre em nova aba',async()=>{
  const {readFileSync}=await import('node:fs')
  const html=readFileSync('public/index.html','utf8')
  const top=html.slice(html.indexOf('id="panel"'),html.indexOf('id="shopeeFirst"'))
- assert(top.includes('href="https://bot-disparos-rho.vercel.app/" target="_blank" rel="noopener noreferrer"'))
+ assert(top.includes('href="/disparos" target="_blank" rel="noopener noreferrer"'))
  assert(top.includes('Bot de Disparos'))
+})
+
+test('Disparos usa a sessão da página sem pedir senha ou transmitir credenciais',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const html=readFileSync('public/disparos.html','utf8'),js=readFileSync('public/disparos.js','utf8')
+ assert(!html.includes('type="password"'))
+ assert(!js.includes('Authorization'))
+ const nodes=Object.fromEntries([...html.matchAll(/id="([^"]+)"/g)].map(([,id])=>[id,{value:'',hidden:true,removeAttribute(){},replaceChildren(){}}]))
+ const actions=[]
+ const mock=async(url,o)=>{
+  const data=JSON.parse(o.body)
+  assert.equal(url,'/api');assert.equal(data.mark,'test')
+  actions.push(data.input.action)
+  return {ok:true,json:async()=>({version:2,stage:'livre',test:false,connected:false})}
+ }
+ new Function('document','fetch','window','setInterval','setTimeout',js)({getElementById:id=>nodes[id],documentElement:{dataset:{mark:'test'}}},mock,{addEventListener(){}},()=>{},()=>{})
+ await new Promise(r=>setImmediate(r))
+ assert.deepEqual(actions,['status','connection'])
+ assert.equal(nodes.pair.hidden,false)
 })

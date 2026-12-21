@@ -49,7 +49,47 @@ export function evolution(account){
   check(Array.isArray(rows),'Não foi possível listar os grupos.')
   return {number:s.number,groups:rows.filter(g=>/^\d+(-\d+)?@g\.us$/.test(g.id)).map(g=>({id:g.id,title:g.subject||'Sem nome'}))}
  }
- return {state,pair,groups,logout:()=>call('/instance/logout/'+name,null,false,'DELETE'),send:(number,text)=>call('/message/sendText/'+name,{number,text})}
+ async function dispatchGroups(input){
+  const {action}=input,{connected,number}=await state()
+  const problem=msg=>check(false,msg)
+  const stateName=connected?'open':'closed'
+  if(stateName!=='open'||!number)problem('Conecte o WhatsApp para ver os grupos.')
+  const data=await call('/group/fetchAllGroups/'+name+'?getParticipants=false')
+  const rows=Array.isArray(data)?data:data?.groups??data?.data
+  if(!Array.isArray(rows))problem('A Evolution não retornou uma lista de grupos.')
+  const unique=new Map()
+  for(const g of rows){
+   if(!g?.id||unique.has(g.id))continue
+   const size=Number(g.size)
+   unique.set(g.id,{id:g.id,name:String(g.subject||'').trim()||'Grupo sem nome',
+    size:g.size!=null&&g.size!==''&&Number.isSafeInteger(size)&&size>=0?size:null})
+  }
+  if(action==='members'){
+   const {groupId,limit,existing,sender}=input
+   if(sender!==number||!unique.has(groupId)||!/^\d+(?:-\d+)?@g\.us$/.test(groupId))problem('Atualize os grupos desta conta.')
+   if(!Number.isInteger(limit)||limit<1||limit>50||!Array.isArray(existing)||existing.length+limit>50||existing.some(v=>typeof v!=='string'||!/^55\d{10,11}$/.test(v)))problem('Confira o limite de 50 destinatários.')
+   const result=await call('/group/participants/'+name+'?groupJid='+encodeURIComponent(groupId))
+   const members=Array.isArray(result)?result:result?.participants??result?.data?.participants??result?.data
+   if(!Array.isArray(members))problem('A Evolution não retornou os participantes deste grupo.')
+   const seen=new Set([number,...existing]),numbers=[]
+   for(const p of members){
+    const fields=[p?.phoneNumber,p?.pn,p?.phone,p?.jid,p?.id,p]
+    const phone=fields.map((v,i)=>{
+     if(typeof v!=='string')return ''
+     if(i>=3&&!v.endsWith('@s.whatsapp.net')&&!v.endsWith('@c.us'))return ''
+     return v.replace(/(?::\d+)?@(?:s\.whatsapp\.net|c\.us)$/,'').replace(/[ ()+.-]/g,'')
+    }).find(v=>/^55[1-9]\d(?:9\d{8}|[2-5]\d{7})$/.test(v))
+    if(!phone||seen.has(phone))continue
+    seen.add(phone);numbers.push(phone)
+    if(numbers.length===limit)break
+   }
+   return {number,numbers}
+  }
+  return {number,groups:[...unique.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'))}
+ }
+
+ const subscribe=secret=>call('/webhook/set/'+name,{webhook:{enabled:true,url:new URL('/dispatch-events',process.env.APP_URL).href,headers:{'x-dispatch-key':secret},byEvents:false,base64:false,events:['MESSAGES_UPSERT']}})
+ return {state,pair,groups,dispatchGroups,subscribe,logout:()=>call('/instance/logout/'+name,null,false,'DELETE'),send:(number,text)=>call('/message/sendText/'+name,{number,text})}
 }
 export function inWindow(config,now=new Date()){
  const hour=Number(now.toLocaleString('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',hourCycle:'h23'}))
