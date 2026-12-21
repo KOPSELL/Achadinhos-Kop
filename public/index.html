@@ -6,7 +6,20 @@
 <section class="summary"><div><small>ENVIOS ACEITOS</small><h2 id="total"></h2></div><div><small>ATIVIDADE</small><p id="last"></p></div><button id="pause">Pausar robô</button></section>
 <section class="grid"><div><article><h2><b>1</b> WhatsApp</h2><p id="state">Consultando…</p><button id="pair">Conectar por QR Code</button><button class="soft" hidden id="disconnect">Desconectar</button><div hidden id="qrbox"><img id="qr" alt="Código para parear o WhatsApp"><p>No celular, abra Aparelhos conectados e toque em Conectar aparelho. Se expirar, gere outro código.</p></div>
 <div hidden id="groupBox"><div class="bar"><h3>Grupos de destino</h3><button class="soft" id="refresh">Atualizar</button></div><input id="search" type="search" placeholder="Buscar grupo" aria-label="Buscar grupo"><div id="groups"></div><p id="count"></p></div></article>
-<article><h2><b>2</b> Shopee Afiliados</h2><p id="keys"></p><form id="connect"><label>App ID<input id="appId" required inputmode="numeric"></label><label>Secret<input type="password" id="secret" autocomplete="off" required></label><button>Validar e salvar</button></form></article></div>
+<article><h2><b>2</b> Shopee Afiliados</h2><p id="keys"></p><details class="api-help">
+<summary>Onde encontro o App ID e o Secret?</summary>
+<div>
+<a href="https://affiliate.shopee.com.br/open_api" target="_blank" rel="noopener noreferrer">Abrir API da Shopee ↗</a>
+<ol>
+<li>Entre na <strong>conta de afiliado</strong> que vai receber as comissões. Se abrir a página inicial, procure <strong>Abrir API</strong> ou <strong>Open API</strong> no menu.</li>
+<li>Copie o número indicado como <strong>App ID</strong> ou <strong>AppID</strong>. Volte a esta aba e cole no campo App ID.</li>
+<li>Na mesma tela da Shopee, copie a <strong>Senha da API</strong> ou <strong>App Secret</strong>. Cole no campo Secret abaixo. Nunca use a senha de login da Shopee.</li>
+<li>Clique em <strong>Validar e salvar</strong>. Quando aparecer “Credenciais salvas”, a conexão foi validada.</li>
+</ol>
+<p><strong>Apareceu “Solicitar acesso”?</strong> Envie a solicitação na Shopee e aguarde a liberação. Depois volte à mesma página para copiar os dados.</p>
+<p>Guarde o Secret em sigilo. Evite clicar em “Redefinir”, pois isso pode interromper outras integrações.</p>
+</div></details>
+<form id="connect"><label>App ID<input id="appId" required inputmode="numeric"></label><label>Secret<input type="password" id="secret" autocomplete="off" required></label><button>Validar e salvar</button></form></article></div>
 <div><article><h2><b>3</b> Preferências</h2><p>Toque para incluir um tema ou digite suas buscas. O robô alterna entre elas a cada ciclo.</p><div id="chips"></div>
 <label>Palavras-chave, separadas por vírgula<textarea id="terms" rows="3" placeholder="air fryer, fone bluetooth, tênis"></textarea></label>
 <div class="cols"><label>Desconto mínimo (%)<input id="min" type="number" min="0" max="90"></label><label>Intervalo<select id="interval"><option value="10">10 minutos</option><option value="15">15 minutos</option><option value="30">30 minutos</option><option value="60">1 hora</option><option value="120">2 horas</option></select></label><label>Início (hora)<input type="number" min="0" max="23" id="start"></label><label>Fim (hora)<input type="number" min="1" max="24" id="end"></label></div><p>Horário de Brasília. Uma oferta por ciclo para cada grupo selecionado, sem repetir o produto no mesmo grupo.</p>
