@@ -3,15 +3,47 @@
 <main><section id="auth">
 <div class="hero">
 <div class="pitch">
-<small>PARA AFILIADOS DA SHOPEE</small>
-<h1>Você escolhe o nicho.<br><i>O robô busca as ofertas.</i></h1>
-<p>Divulgue achadinhos da Shopee nos seus grupos de WhatsApp com seu link de afiliado, nos horários que você escolher.</p>
-<button class="join">Criar conta com convite <span aria-hidden="true">→</span></button>
-<a href="#steps">Como funciona?</a>
+<small>ACHADINHOS KOP &nbsp; / &nbsp; SHOPEE AFILIADOS</small>
+<h1>Seu robô de ofertas <i>no WhatsApp.</i></h1>
+<p>Ele busca descontos na Shopee, monta a mensagem com seu link de afiliado e publica nos grupos que você escolher. Até com o painel fechado.</p>
+<button class="join">Criar meu robô com convite <span aria-hidden="true">→</span></button>
+<a href="#ganhos">Simular ganhos ↓</a>
 </div>
+<div class="demo" aria-label="Demonstração do robô">
+<div class="robot-head">
+<svg viewBox="0 0 80 80" width="66" height="66" aria-hidden="true">
+<path d="M40 20V9" stroke="#174639" stroke-width="4"/><circle cx="40" cy="8" r="5" fill="#ed6025"/>
+<rect x="2" y="34" width="76" height="19" rx="7" fill="#db551a"/>
+<rect x="8" y="17" width="64" height="49" rx="19" fill="#ff8a50"/>
+<rect x="15" y="24" width="50" height="34" rx="14" fill="#12362f"/>
+<g fill="#86f2cb"><rect x="25" y="33" width="6" height="10" rx="3"/><rect x="49" y="33" width="6" height="10" rx="3"/></g>
+<path d="M35 47q5 5 10 0" fill="none" stroke="#86f2cb" stroke-width="3" stroke-linecap="round"/>
+</svg><div><small>DEMONSTRAÇÃO</small><h2>Veja o robô em ação</h2></div></div>
+<p>Escolha um tema para testar</p>
+<div class="topics" role="group" aria-label="Tema do exemplo"><button id="topic0" aria-pressed="true">Tecnologia</button><button id="topic1" aria-pressed="false">Casa</button><button id="topic2" aria-pressed="false">Beleza</button></div>
+<div aria-live="polite">
+<div class="scan"><span aria-hidden="true">✓</span><div><strong id="queryText">Busca por fone Bluetooth</strong><br>Desconto mínimo de 30%</div></div>
+<div class="chatDemo"><div class="chatTitle"><span id="groupText">Ofertas de tecnologia</span><time>10:00</time></div>
+<div class="bubbleDemo"><strong id="productText">Fone Bluetooth com estojo</strong>
+<div>A partir de <strong id="priceText">R$ 100,00</strong> · <span id="discountText">35% OFF</span></div>
+<div class="linkDemo">↗ Seu link de afiliado</div>
+<small>Posso receber comissão. Preço sujeito a alteração.</small></div></div>
+</div><p class="sample">Oferta fictícia. Esta demonstração não envia mensagens.</p>
+</div></div>
+<div id="steps"><h2>Por que uma oferta pode virar venda?</h2>
+<div class="how">
+<div><small>01 / INTERESSE</small><h3>O produto combina com o grupo</h3><p>Quem acompanha um grupo de tecnologia pode se interessar por um fone em promoção. Você escolhe os temas e onde publicar.</p></div>
+<div><small>02 / DECISÃO</small><h3>Preço e link no mesmo lugar</h3><p>A pessoa vê o desconto, confere o preço e pode abrir a oferta na Shopee com um toque no seu link.</p></div>
+<div><small>03 / FREQUÊNCIA</small><h3>Novidades sem repetir produtos</h3><p>Você define horários e intervalos. O robô consulta o histórico para evitar publicar o mesmo produto de novo no grupo.</p></div>
+</div></div>
+<div id="ganhos"><div class="earnCopy"><small>SIMULADOR DE COMISSÕES</small>
+<h2>Quanto as ofertas do robô podem render?</h2>
+<p id="scenario">Se 3 pessoas comprarem pelo seu link por dia, com vendas de R$ 100,00 e comissão de 8%, a estimativa será de R$ 720,00 em 30 dias.</p>
+<p class="explain">O robô automatiza a divulgação. A comissão vem das compras válidas pelo seu link.</p>
+<button id="useOffer">Usar preço do exemplo</button></div>
 <div class="estimate" id="simulator">
-<div class="cap"><h2>Simule seus ganhos</h2><small>30 DIAS</small></div>
-<p>Comissão estimada na Shopee</p>
+<div class="cap"><h2>Comissão simulada</h2><small>30 DIAS</small></div>
+<p>Estimativa por mês</p>
 <output id="monthly" for="sales ticket rate" aria-live="polite">R$ 720,00</output>
 <div id="breakdown">R$ 8,00 por venda · 90 vendas no mês</div>
 <div class="controls">
@@ -22,14 +54,11 @@
 <label for="rate">Comissão por venda <strong id="rateValue">8%</strong></label>
 <input type="range" id="rate" min="0" max="30" step="0.5" value="8">
 </div>
-<p class="fine">Exemplo hipotético. Ajuste os valores ao seu cenário. As comissões variam por oferta e não há garantia de ganhos.</p>
+<p class="fine">Simulação com valores hipotéticos. A comissão depende da oferta e das vendas válidas. Ganhos não são garantidos.</p>
 </div></div>
-<div id="steps"><h2>Do produto ao grupo em três passos</h2>
-<div class="how">
-<div><small>01</small><h3>Conecte suas contas</h3><p>Leia o QR Code do WhatsApp e informe o App ID e o Secret da API de afiliados da Shopee.</p></div>
-<div><small>02</small><h3>Escolha o que divulgar</h3><p>Defina temas, desconto mínimo e grupos autorizados. Veja uma prévia antes de enviar.</p></div>
-<div><small>03</small><h3>Ative o robô</h3><p>Escolha horários e intervalos. O robô envia seu link e evita repetir o produto no mesmo grupo.</p></div>
-</div><button class="join">Começar com meu convite →</button>
+<div class="finish"><h2>Comece com um grupo e um tema.</h2>
+<p>Conecte o WhatsApp por QR Code, informe as credenciais da API de afiliados da Shopee e confira a prévia. Só ative os envios em grupos que permitem ofertas.</p>
+<button class="join">Começar com meu convite →</button>
 <button id="existing">Já tenho conta</button></div>
 <dialog id="entry" aria-labelledby="title"><button id="dismissLogin" aria-label="Fechar">×</button><form id="login"><h2 id="title">Entrar no painel</h2><label>E-mail<input type="email" id="email" autocomplete="username" required></label><label>Senha<input type="password" id="password" autocomplete="current-password" minlength="12" placeholder="Mínimo de 12 caracteres" required></label><label hidden id="inviteBox">Código de convite<input id="invite" type="password"></label><button id="enter">Entrar →</button><button type="button" id="toggle" class="soft">Criar conta com convite</button></form><p id="formError" role="alert"></p></dialog>
 </section>

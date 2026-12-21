@@ -75,6 +75,12 @@ test('simulador, acesso por convite e login',async()=>{
  assert.match($('monthly').textContent,/720,00/)
  $('sales').value=0;$('sales').oninput();assert.match($('monthly').textContent,/\s0,00/)
  $('sales').value=2;$('rate').value=3.5;$('rate').oninput();assert.match($('monthly').textContent,/210,00/)
+ $('monthly').scrollIntoView=()=>{}
+ $('topic1').onclick();$('useOffer').onclick()
+ assert.equal($('ticket').value,250)
+ assert.match($('monthly').textContent,/525,00/)
+ assert($('scenario').textContent.includes($('monthly').textContent))
+ $('topic2').onclick();assert.equal($('discountText').textContent,'32% OFF')
  join.onclick();assert($('invite').required&&$('entry').open)
  $('access').onclick();assert($('inviteBox').hidden&&!$('invite').required)
 })

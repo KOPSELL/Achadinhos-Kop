@@ -96,10 +96,32 @@ $('toggle').onclick=()=>setSignup(!signup)
 $('dismissLogin').onclick=()=>$('entry').close()
 $('entry').onclose=()=>{$('password').value=$('invite').value=''}
 const brl=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'})
+const examples=[
+ ['fone Bluetooth','Ofertas de tecnologia','Fone Bluetooth com estojo',100,35],
+ ['air fryer','Achadinhos para casa','Air fryer digital de 4 litros',250,40],
+ ['kit de maquiagem','Beleza em oferta','Kit de pincéis para maquiagem',50,32]
+]
+let chosenPrice=100
+function demo(index){
+ const [term,group,product,price,discount]=examples[index]
+ chosenPrice=price
+ $('queryText').textContent='Busca por '+term
+ $('groupText').textContent=group
+ $('productText').textContent=product
+ $('priceText').textContent=brl.format(price)
+ $('discountText').textContent=discount+'% OFF'
+ $('useOffer').textContent='Simular com '+brl.format(price)+' por venda'
+ examples.forEach((_,i)=>$('topic'+i).setAttribute('aria-pressed',String(index===i)))
+}
+examples.forEach((_,i)=>$('topic'+i).onclick=()=>demo(i))
+$('useOffer').onclick=()=>{$('ticket').value=chosenPrice;simulate();$('monthly').scrollIntoView({block:'nearest'})}
+demo(0)
 function simulate(){
  const sales=Number($('sales').value),ticket=Number($('ticket').value),rate=Number($('rate').value)
  const amount=ticket*rate/100
- $('monthly').textContent=brl.format(amount*sales*30)
+ const total=brl.format(amount*sales*30)
+ $('monthly').textContent=total
+ $('scenario').textContent='Com '+sales+(sales===1?' venda válida por dia':' vendas válidas por dia')+' pelo seu link, valor médio de '+brl.format(ticket)+' e comissão de '+rate.toLocaleString('pt-BR')+'%, você teria '+total+' em comissões em 30 dias.'
  $('breakdown').textContent=brl.format(amount)+' por venda · '+sales*30+' vendas no mês'
  $('salesValue').textContent=sales
  $('ticketValue').textContent=brl.format(ticket)

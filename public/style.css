@@ -102,3 +102,53 @@ body:has(#auth:not([hidden])) header{background:transparent;border-bottom:1px so
 #access span{display:none}
 #entry #login{padding:26px 18px}
 }
+
+#auth .hero{grid-template-columns:1.08fr 1fr;gap:6%;padding:12px 0 54px}
+.pitch h1{font-size:clamp(42px,5.2vw,72px);text-wrap:balance}
+.pitch h1 i{display:block}
+.pitch a{display:inline-block;text-underline-offset:5px}
+.demo{background:#fffaf1;color:#183832;border-radius:26px;padding:clamp(18px,2.3vw,30px);box-shadow:0 24px 56px #061d1955;min-width:0}
+.robot-head,.scan,.chatTitle,.topics{display:flex;align-items:center;gap:12px}
+.robot-head svg{flex:none}
+.robot-head small{color:#ab4016;letter-spacing:2px;font-size:11px}
+.robot-head h2{font-size:clamp(19px,2.1vw,25px);line-height:1.18;margin:1px 0 0;letter-spacing:-.7px}
+.demo p{font-size:14px;margin:12px 0 4px}
+.topics{gap:6px;flex-wrap:wrap}
+.topics button{background:#eeeae0;color:#24453f;padding:9px 14px;font-size:14px;border-radius:30px;flex:auto}
+.topics button[aria-pressed=true]{background:#174639;color:white}
+.scan{font-size:14px;line-height:1.45;margin:12px 0 16px;color:#50645e}
+.scan strong{color:#16372f}
+.scan span{display:grid;place-items:center;width:28px;height:28px;background:#cbf2d9;color:#135943;border-radius:50%;font-weight:800}
+.chatDemo{background:#e6eade;padding:15px;border-radius:17px}
+.chatTitle{justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:11px}
+.chatTitle time{font-weight:500}
+.bubbleDemo{background:#fff;box-shadow:0 2px 4px #173b3114;border-radius:3px 14px 14px 14px;padding:15px;line-height:1.55}
+#productText{font-size:16px;display:block;margin-bottom:4px}
+#discountText{font-weight:750;color:#b3370b}
+.linkDemo{color:#10634c;font-weight:700;margin:8px 0 2px}
+.bubbleDemo small,.demo .sample{font-weight:400;letter-spacing:0;color:#51635f;font-size:12px}
+#steps{padding-bottom:12px}
+#steps h2,.finish h2,.earnCopy h2{letter-spacing:-.04em;text-wrap:balance}
+.how>div{border-top:2px solid #ff9864;padding-top:14px}
+#ganhos{display:grid;grid-template-columns:1.08fr 1fr;gap:6%;align-items:center;padding:46px 0;scroll-margin-top:10px;border-top:1px solid #ffffff26;color:#fffaf1}
+.earnCopy small{color:#ffa277}
+.earnCopy h2{font-size:clamp(30px,4vw,48px);line-height:1.08;margin:14px 0 20px}
+.earnCopy p,.finish p{color:#e6f3ea;font-size:18px}
+.earnCopy .explain{font-size:15px;color:#c9dcd5}
+#useOffer{color:#ffb285;border:1px solid #ffb285;background:transparent}
+.finish{text-align:center;color:white;border-top:1px solid #ffffff35;padding:40px 0 0}
+.finish h2{font-size:clamp(25px,3vw,36px);line-height:1.12}
+.finish p{max-width:620px;margin:0 auto 20px;font-size:16px}
+@media(max-width:820px){
+ #auth .hero,#ganhos{grid-template-columns:minmax(0,1fr);gap:20px;padding:16px 0 32px}
+ .pitch h1{font-size:clamp(37px,8vw,50px)}
+ .pitch p{font-size:16px}
+ .pitch a{display:block;text-align:center;padding:8px}
+ #steps{padding-top:26px}
+ #ganhos{padding-top:30px}
+ .earnCopy p{font-size:16px}
+ .topics button{padding:9px 10px;font-size:13px}
+ .chatDemo{padding:12px}
+ .robot-head svg{width:52px;height:52px}
+ .finish{padding:28px 0}
+}
