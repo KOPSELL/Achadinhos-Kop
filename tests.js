@@ -125,3 +125,12 @@ test('tutorial fechado no primeiro acesso e em contas existentes',async()=>{
  assert(html.includes('</details></details>\n<section class="summary">'))
  assert.deepEqual(app.split('\n').filter(line=>line.includes("$('setup').open=")).map(x=>x.trim()),["$('setup').open=false"])
 })
+
+test('Shopee é a primeira ação no painel e na orientação',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const html=readFileSync('public/index.html','utf8'),js=readFileSync('public/app.js','utf8')
+ assert(html.includes('<details id="credentials"><summary>Conectar Shopee</summary>'))
+ assert(html.indexOf('id="credentials"')<html.indexOf('id="setup"'))
+ assert(html.indexOf('id="connect"')<html.indexOf('id="pair"'))
+ assert(js.indexOf('if(!configured)line=')>=0&&js.indexOf('if(!configured)line=')<js.indexOf('if(!connected)line='))
+})

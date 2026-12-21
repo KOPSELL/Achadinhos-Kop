@@ -45,9 +45,9 @@ function guide(){
  const terms=searches()
  let line
  if(active&&!dirty)line=accepted>0?['Cada achadinho é uma nova oportunidade.','Confira na prévia se as próximas ofertas combinam com seu público.']:['Você escolheu os temas. Agora é com o robô!','A primeira busca vai seguir o horário que você definiu.']
+ else if(!configured)line=['Comece pela Shopee','Conecte sua conta para gerar ofertas com seu link de afiliado.']
  else if(!connected)line=['Seu primeiro achadinho começa aqui.','Conecte o WhatsApp para escolher os grupos.']
  else if(!ids.size)line=['Pense em quem vai gostar da oferta.','Escolha um grupo que aceite promoções.']
- else if(!configured)line=['Falta pouco para criar seus links!','Conecte sua conta de afiliado da Shopee.']
  else if(!terms.size)line=['Que produto seu grupo vive pedindo?','Escolha um tema e veja as ofertas sem enviar.']
  else if(dirty)line=['Um bom achado começa com uma boa busca.','Confira a prévia e salve as alterações.']
  else line=['Tudo pronto para a próxima oferta?','Revise os grupos e os horários antes de ativar.']
@@ -64,7 +64,8 @@ function stats(d){
  if(d.configured&&!configured)$('credentials').open=false
  configured=d.configured;accepted=d.accepted
  $('credentials').querySelector('summary').textContent=configured?'Alterar credenciais':'Conectar Shopee'
- $('keys').textContent=configured?'Credenciais salvas.':'Aguardando conexão.'
+ $('shopeeFirst').classList.toggle('linked',configured)
+ $('keys').textContent=configured?'✓ Credenciais validadas':'Use o App ID e o Secret da sua conta.'
  guide()
 }
 function count(){$('count').textContent=ids.size+(ids.size===1?' grupo selecionado':' grupos selecionados');guide()}
