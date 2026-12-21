@@ -198,3 +198,10 @@ body:has(#auth:not([hidden])) header{background:transparent;border-bottom:1px so
 .linked #keys{color:#007358}
 #credentials>summary:focus-visible{outline:3px solid #007358;outline-offset:3px}
 @media(max-width:600px){#panel #shopeeFirst{display:block}#shopeeFirst #keys{margin:6px 0 12px}}
+
+.robot-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.dispatch-link{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:9px 15px;border-radius:12px;background:#e2f2eb;color:#075744;text-decoration:none;font-size:14px;font-weight:700}
+.dispatch-link span{font-size:18px;line-height:1}
+.dispatch-link:hover{background:#cce9dd}
+.dispatch-link:focus-visible{outline:3px solid #007358;outline-offset:3px}
+@media(max-width:600px){#panel .robot-actions{width:100%;justify-content:space-between;gap:6px}.dispatch-link{padding:9px 12px}}

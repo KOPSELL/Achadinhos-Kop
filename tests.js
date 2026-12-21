@@ -134,3 +134,11 @@ test('Shopee é a primeira ação no painel e na orientação',async()=>{
  assert(html.indexOf('id="connect"')<html.indexOf('id="pair"'))
  assert(js.indexOf('if(!configured)line=')>=0&&js.indexOf('if(!configured)line=')<js.indexOf('if(!connected)line='))
 })
+
+test('atalho de disparos no topo do painel abre em nova aba',async()=>{
+ const {readFileSync}=await import('node:fs')
+ const html=readFileSync('public/index.html','utf8')
+ const top=html.slice(html.indexOf('id="panel"'),html.indexOf('id="shopeeFirst"'))
+ assert(top.includes('href="https://bot-disparos-rho.vercel.app/" target="_blank" rel="noopener noreferrer"'))
+ assert(top.includes('Bot de Disparos'))
+})
