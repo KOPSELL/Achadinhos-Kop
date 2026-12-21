@@ -11,14 +11,36 @@ function bind(id,fn,event='onclick'){
  $(id)[event]=async e=>{e.preventDefault();const btn=$(id).querySelector('button')||$(id);btn.disabled=true
  try{await fn()}catch(err){tell(err.message)}finally{btn.disabled=false}}
 }
+let configured=false,connected=false,accepted=0
+const searches=()=>new Set($('terms').value.split(/[,\n]/).map(x=>x.trim()).filter(Boolean))
+function guide(){
+ const terms=searches()
+ let line
+ if(active&&!dirty)line=accepted>0?['Cada achadinho é uma nova oportunidade.','Confira na prévia se as próximas ofertas combinam com seu público.']:['Você escolheu os temas. Agora é com o robô!','A primeira busca vai seguir o horário que você definiu.']
+ else if(!connected)line=['Seu primeiro achadinho começa aqui.','Conecte o WhatsApp para escolher os grupos.']
+ else if(!ids.size)line=['Pense em quem vai gostar da oferta.','Escolha um grupo que aceite promoções.']
+ else if(!configured)line=['Falta pouco para criar seus links!','Conecte sua conta de afiliado da Shopee.']
+ else if(!terms.size)line=['Que produto seu grupo vive pedindo?','Escolha um tema e veja as ofertas sem enviar.']
+ else if(dirty)line=['Um bom achado começa com uma boa busca.','Confira a prévia e salve as alterações.']
+ else line=['Tudo pronto para a próxima oferta?','Revise os grupos e os horários antes de ativar.']
+ $('motto').textContent=line[0];$('hint').textContent=line[1]
+ const interval=Number($('interval').value)
+ $('scheduleLabel').textContent='A cada '+(interval>=60?interval/60+' h':interval+' min')+' · '+$('start').value+'h às '+$('end').value+'h · '+$('min').value+'% ou mais'
+ for(const chip of $('chips').children)chip.setAttribute('aria-pressed',String(terms.has(chip.dataset.term)))
+ $('activate').hidden=active||dirty||!configured||!connected||!ids.size||!terms.size
+}
 function stats(d){
  active=d.active;$('badge').textContent=active?'● Ativo':'Pausado';$('badge').className=active?'on':''
  $('last').textContent=d.note||'Configure sua primeira busca.';$('total').textContent=d.accepted
  $('pause').hidden=!active;$('activate').hidden=active
- $('keys').textContent=d.configured?'Credenciais salvas. Preencha apenas para trocar de conta.':'Use as credenciais da sua API de afiliado.'
+ if(configured!==d.configured)$('credentials').open=!d.configured
+ configured=d.configured;accepted=d.accepted
+ $('credentials').querySelector('summary').textContent=configured?'Alterar credenciais':'Conectar Shopee'
+ $('keys').textContent=configured?'Credenciais salvas.':'Use os dados da sua conta de afiliado.'
+ guide()
 }
-function count(){$('count').textContent=ids.size+' grupo(s) selecionado(s)'}
-function change(){dirty=true;$('activate').hidden=true}
+function count(){$('count').textContent=ids.size+(ids.size===1?' grupo selecionado':' grupos selecionados');guide()}
+function change(){dirty=true;guide()}
 function showGroups(groups){
  $('groups').replaceChildren()
  for(const g of groups){
@@ -34,13 +56,14 @@ async function groups(){
  const d=await api('groups')
  if(number&&number!==d.number){ids.clear();change()}
  number=d.number;ids=new Set([...ids].filter(id=>d.groups.some(g=>g.id===id)))
- showGroups(d.groups);$('groupBox').hidden=false
+ connected=true;showGroups(d.groups);$('groupBox').hidden=false
 }
 function hideQR(){clearTimeout(qrTimer);$('qrbox').hidden=true;$('qr').removeAttribute('src')}
 async function state(){
  const d=await api('state')
  $('state').textContent=d.number?'● Conectado · +'+d.number:'Desconectado'
  $('pair').hidden=!!d.number;$('disconnect').hidden=!d.number
+ connected=false;guide()
  if(d.number){hideQR();await groups()}
  else{$('groupBox').hidden=true;number=''}
 }
@@ -71,12 +94,12 @@ bind('pair',async()=>{
 bind('disconnect',async()=>{if(confirm('Pausar o robô e desconectar o WhatsApp?')){stats(await api('disconnect'));ids.clear();await state()}})
 bind('connect',async()=>{
  stats(await api('keys',{appId:$('appId').value,secret:$('secret').value}))
- $('secret').value=$('appId').value='';$('items').replaceChildren();tell('Shopee validada. Robô pausado.')
+ $('credentials').open=false;$('secret').value=$('appId').value='';$('items').replaceChildren();tell('Shopee validada. Robô pausado.')
 },'onsubmit')
 for(const k of ['terms','min','interval','start','end'])$(k).oninput=change
 for(const term of ['Eletrônicos','Casa','Moda','Beleza','Ferramentas','Celulares','Air fryer','Fones','Pets','Brinquedos']){
- const chip=document.createElement('button');chip.textContent='+ '+term
- chip.onclick=()=>{const t=$('terms').value.split(/[,\\n]/).map(x=>x.trim()).filter(Boolean);if(!t.includes(term))t.push(term);$('terms').value=t.join(', ');change()}
+ const chip=document.createElement('button');chip.dataset.term=term;chip.textContent=term
+ chip.onclick=()=>{const t=searches();if(t.has(term))t.delete(term);else t.add(term);$('terms').value=[...t].join(', ');change()}
  $('chips').append(chip)
 }
 function settings(){return {terms:$('terms').value,interval:+$('interval').value,min:+$('min').value,start:+$('start').value,end:+$('end').value,ids:[...ids],number}}
