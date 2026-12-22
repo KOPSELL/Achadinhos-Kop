@@ -12,7 +12,8 @@ function bind(id,fn,event='onclick'){
  try{await fn()}catch(err){tell(err.message)}finally{btn.disabled=false}}
 }
 let configured=false,connected=false,accepted=0
-const searches=()=>new Set($('terms').value.split(/[,\n]/).map(x=>x.trim()).filter(Boolean))
+const normalized=x=>x.trim().toLocaleLowerCase('pt-BR')
+const searches=()=>new Set(new Map($('terms').value.split(/[,\n]/).map(x=>x.trim()).filter(Boolean).map(x=>[normalized(x),x])).values())
 const manual=[...$('setup').querySelectorAll('input')]
 const indicators=[...$('setup').querySelectorAll('[role=img]')]
 let mask=0
@@ -54,7 +55,9 @@ function guide(){
  $('motto').textContent=line[0];$('hint').textContent=line[1]
  const interval=Number($('interval').value)
  $('scheduleLabel').textContent='A cada '+(interval>=60?interval/60+' h':interval+' min')+' · '+$('start').value+'h às '+$('end').value+'h · '+$('min').value+'% ou mais'
- for(const chip of $('chips').children)chip.setAttribute('aria-pressed',String(terms.has(chip.dataset.term)))
+ const selected=new Set([...terms].map(normalized))
+ for(const chip of $('chips').querySelectorAll('button[data-term]'))chip.setAttribute('aria-pressed',String(selected.has(normalized(chip.dataset.term))))
+ if($('termCount'))$('termCount').textContent=' · '+terms.size+' de 20'+(terms.size>20?' — remova '+(terms.size-20):'')
  $('activate').hidden=active||dirty||!configured||!connected||!ids.size||!terms.size
 }
 let scheduleData,clockOffset=0
@@ -216,12 +219,33 @@ bind('connect',async()=>{
  $('credentials').open=false;$('secret').value=$('appId').value='';$('items').replaceChildren();tell('Shopee validada. Robô pausado.')
 },'onsubmit')
 for(const k of ['terms','min','interval','start','end'])$(k).oninput=change
-for(const term of ['Eletrônicos','Casa','Moda','Beleza','Ferramentas','Celulares','Air fryer','Fones','Pets','Brinquedos']){
- const chip=document.createElement('button');chip.dataset.term=term;chip.textContent=term
- chip.onclick=()=>{const t=searches();if(t.has(term))t.delete(term);else t.add(term);$('terms').value=[...t].join(', ');change()}
- $('chips').append(chip)
+function addOptions(parent,options){
+ for(const term of options){
+  const chip=document.createElement('button')
+  chip.type='button';chip.dataset.term=term;chip.textContent=term
+  chip.onclick=()=>{
+   const t=searches(),current=[...t].find(x=>normalized(x)===normalized(term))
+   if(current)t.delete(current)
+   else if(t.size>=20)return tell('Você pode escolher até 20 buscas. Remova uma para adicionar outra.')
+   else t.add(term)
+   $('terms').value=[...t].join(', ');change()
+  }
+  parent.append(chip)
+ }
 }
-function settings(){return {terms:$('terms').value,interval:+$('interval').value,min:+$('min').value,start:+$('start').value,end:+$('end').value,ids:[...ids],number}}
+addOptions($('chips'),['Eletrônicos','Casa','Moda','Beleza','Ferramentas','Celulares','Air fryer','Fones','Pets','Brinquedos','Notebooks','Smart TV','Smartwatch','Tênis','Perfumes','Alexa'])
+const moreOptions=document.createElement('details')
+const moreLabel=document.createElement('summary')
+moreLabel.textContent='Mais categorias · 87 opções no total'
+moreOptions.append(moreLabel)
+for(const [title,options] of Object.entries({"Tecnologia e informática":["Notebooks","Computadores","Placas de vídeo","Processadores","Memória RAM","SSD","Monitores","Teclados","Mouse gamer","Impressoras","Tablets","Carregadores"],"Áudio, games e casa inteligente":["Caixas de som","Smart TV","Smartwatch","Alexa","Câmeras Wi-Fi","Lâmpadas inteligentes","Videogames","Jogos","Controles gamer","Headsets"],"Cozinha e eletrodomésticos":["Cafeteiras","Liquidificadores","Panelas","Utensílios de cozinha","Potes herméticos","Garrafas térmicas","Micro-ondas","Aspiradores","Ventiladores","Robô aspirador"],"Casa e jardim":["Organizadores","Decoração","Móveis","Roupa de cama","Iluminação","Jardinagem","Tapetes","Cortinas","Limpeza"],"Moda e cuidados pessoais":["Moda feminina","Moda masculina","Moda infantil","Tênis","Bolsas","Relógios","Óculos de sol","Perfumes","Maquiagem","Skincare","Produtos para cabelo","Barbearia"],"Esporte e lazer":["Academia","Moda fitness","Futebol","Ciclismo","Pesca","Camping","Piscinas","Churrasco","Instrumentos musicais"],"Auto e moto":["Acessórios automotivos","Acessórios para moto","Som automotivo","Lava jato","Capacetes","Parafusadeiras"],"Família e papelaria":["Fraldas","Bebês","Material escolar","Mochilas","Livros","Artesanato","Artigos para festa","Acessórios para cães","Acessórios para gatos"]})){
+ const group=document.createElement('div'),heading=document.createElement('h3')
+ heading.textContent=title;group.append(heading)
+ addOptions(group,options)
+ moreOptions.append(group)
+}
+$('chips').append(moreOptions)
+function settings(){const list=[...searches()];if(list.length>20)throw Error('Escolha até 20 buscas.');return {terms:list.join(', '),interval:+$('interval').value,min:+$('min').value,start:+$('start').value,end:+$('end').value,ids:[...ids],number}}
 bind('preview',async()=>{
  $('items').textContent='Buscando novos produtos…'
  try{const d=await api('preview',settings());$('items').textContent=(d.term||'Prévia')+(d.items.length?' · '+d.items.length+' oferta(s)':' · Nenhuma novidade neste filtro.')+(d.next?' · Próxima busca: '+d.next:'')
