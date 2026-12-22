@@ -42,7 +42,7 @@ function pause(id,msg){sql('UPDATE users SET active=0,note=? WHERE id=?').run(ms
 function save(id,a){sql('UPDATE users SET box=?,active=0,idx=0,note=? WHERE id=?').run(seal(a),'Configuração salva. Robô pausado.',id)}
 function settings(b){
  const terms=[...new Set(String(b.terms||'').split(/[,\n]/).map(t=>t.trim()).filter(Boolean))]
- check(terms.length&&terms.length<=20&&terms.every(t=>t.length<=70),'Informe de 1 a 20 buscas de até 70 caracteres.')
+ check(terms.length&&terms.length<=25&&terms.every(t=>t.length<=70),'Informe de 1 a 25 buscas de até 70 caracteres.')
  const {start,end,min,interval}=b
  check([start,end,min].every(Number.isInteger)&&start>=0&&end<=24&&start<end&&min>=0&&min<=90&&[10,15,30,60,120].includes(interval),'Confira horário, intervalo e desconto.')
  return {terms,start,end,min,interval}
