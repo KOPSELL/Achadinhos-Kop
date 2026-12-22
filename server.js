@@ -34,7 +34,7 @@ async function exclusive(id,fn){
 const get=id=>sql('SELECT * FROM users WHERE id=?').get(id)
 function summary(u){
  const a=open(u.box)
- return {tutorial:progress(u.id),email:u.email,configured:!!a.keys,active:!!u.active,config:a.config,note:u.note,due:u.due,accepted:sql("SELECT count(*) AS n FROM history WHERE uid=? AND status='ok'").get(u.id).n}
+ return {serverNow:Date.now(),nextTerm:a.config.terms[u.idx%a.config.terms.length],tutorial:progress(u.id),email:u.email,configured:!!a.keys,active:!!u.active,config:a.config,note:u.note,due:u.due,accepted:sql("SELECT count(*) AS n FROM history WHERE uid=? AND status='ok'").get(u.id).n}
 }
 function pause(id,msg){sql('UPDATE users SET active=0,note=? WHERE id=?').run(msg,id)}
 function save(id,a){sql('UPDATE users SET box=?,active=0,idx=0,note=? WHERE id=?').run(seal(a),'Configuração salva. Robô pausado.',id)}
@@ -49,15 +49,46 @@ async function verify(a){
  const live=await evolution(a).groups()
  check(a.config.number===live.number&&a.config.ids.length&&a.config.ids.every(id=>live.groups.some(g=>g.id===id)),'Conta ou grupo mudou. Selecione os grupos e salve novamente.')
 }
+db.exec('CREATE TABLE IF NOT EXISTS previews(uid TEXT PRIMARY KEY, state TEXT NOT NULL)')
+async function previewOffers(id,a,c){
+ const signature=JSON.stringify([c.terms,c.min])
+ let state=JSON.parse(sql('SELECT state FROM previews WHERE uid=?').get(id)?.state||'{}')
+ if(state.signature!==signature)state={signature,index:0,pages:[],recent:state.recent||[]}
+ const saveState=()=>sql('INSERT OR REPLACE INTO previews VALUES(?,?)').run(id,JSON.stringify(state))
+ const index=state.index,term=c.terms[index]
+ state.index=(index+1)%c.terms.length
+ saveState()
+ const recent=new Set(state.recent)
+ let page=state.pages[index]||1
+ const items=[]
+ for(let attempt=0;attempt<2;attempt++){
+  const batch=await offers(a.keys,term,c.min,page)
+  let more=false
+  for(const item of batch){
+   if(recent.has(item.key))continue
+   if(items.length===3){more=true;break}
+   items.push(item);recent.add(item.key)
+  }
+  if(!more)page=page%10+1
+  if(items.length||more)break
+ }
+ state.pages[index]=page
+ state.recent=[...recent].slice(-90)
+ saveState()
+ return {items,term,next:c.terms[state.index]}
+}
 async function processUser(id){
  const u=get(id),a=open(u.box),c=a.config
  if(!u.active||u.due>Date.now()||!inWindow(c))return
  const term=c.terms[u.idx%c.terms.length]
  sql('UPDATE users SET due=?,idx=idx+1 WHERE id=?').run(Date.now()+c.interval*60000,id)
  try{
-  const items=await offers(a.keys,term,c.min)
+  const page=1+Math.floor(u.idx/c.terms.length)%5
+  const items=await offers(a.keys,term,c.min,page)
   const seen=sql('SELECT 1 FROM history WHERE uid=? AND gid=? AND product=?')
-  const item=items.find(x=>c.ids.some(g=>!seen.get(id,g,x.key)))
+  const available=x=>c.ids.some(g=>!seen.get(id,g,x.key))
+  let item=items.find(available)
+  if(!item)item=(await offers(a.keys,term,c.min,page===1?2:1)).find(available)
   let count=0
   if(item){
    await verify(a)
@@ -198,7 +229,7 @@ export async function handle(req,res){
   }else if(action==='preview'||action==='save'){
    check(a.keys,'Conecte a Shopee primeiro.')
    const c=settings(b)
-   if(action==='preview')return {items:(await offers(a.keys,c.terms[0],c.min)).slice(0,3)}
+   if(action==='preview')return previewOffers(id,a,c)
    check(Array.isArray(b.ids)&&b.ids.length&&b.ids.length<=20,'Escolha de 1 a 20 grupos.')
    a.config={...c,ids:[...new Set(b.ids)],number:b.number}
    await verify(a);save(id,a)
