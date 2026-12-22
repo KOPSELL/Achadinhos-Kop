@@ -57,26 +57,32 @@ async function previewOffers(id,a,c){
  let state=JSON.parse(sql('SELECT state FROM previews WHERE uid=?').get(id)?.state||'{}')
  if(state.signature!==signature)state={signature,index:0,pages:[],recent:state.recent||[]}
  const saveState=()=>sql('INSERT OR REPLACE INTO previews VALUES(?,?)').run(id,JSON.stringify(state))
- const index=state.index,term=c.terms[index]
- state.index=(index+1)%c.terms.length
- saveState()
  const recent=new Set(state.recent)
- let page=state.pages[index]||1
  const items=[]
- for(let attempt=0;attempt<2;attempt++){
-  const batch=await offers(a.keys,term,c.min,page)
+ const until=Date.now()+24000
+ let term,lastError
+ for(let attempt=0;attempt<Math.max(3,c.terms.length)&&Date.now()<until;attempt++){
+  const index=state.index
+  term=c.terms[index]
+  state.index=(index+1)%c.terms.length
+  saveState()
+  const page=state.pages[index]||1
+  if(attempt)await new Promise(resolve=>setTimeout(resolve,650))
+  let batch
+  try{batch=await offers(a.keys,term,c.min,page,true)}
+  catch(e){if(!e.previewRetry)throw e;lastError=e;continue}
   let more=false
   for(const item of batch){
    if(recent.has(item.key))continue
    if(items.length===3){more=true;break}
    items.push(item);recent.add(item.key)
   }
-  if(!more)page=page%10+1
-  if(items.length||more)break
+  state.pages[index]=more?page:page%10+1
+  if(items.length)break
  }
- state.pages[index]=page
  state.recent=[...recent].slice(-90)
  saveState()
+ if(!items.length&&lastError)throw lastError
  return {items,term,next:c.terms[state.index]}
 }
 async function processUser(id){
