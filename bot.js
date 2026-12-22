@@ -11,7 +11,7 @@ function retryNextCycle(reason){
 export async function offers(keys,term,min,page=1,preview=false){
  let nodes
  for(let attempt=preview?2:0;attempt<3;attempt++){
- const limit=[12,6,4][attempt]
+ const limit=preview?12:[12,6,4][attempt]
  const query='query { productOfferV2(keyword:'+JSON.stringify(term)+',page:'+page+',limit:'+limit+'){ nodes { itemId shopId productName priceMin priceDiscountRate imageUrl offerLink periodEndTime } } }'
  try{
  const body=JSON.stringify({query}),time=Math.floor(Date.now()/1000)
@@ -53,7 +53,7 @@ export async function offers(keys,term,min,page=1,preview=false){
   const title=x.productName.replace(/https?:\/\/\S+/gi,'').replace(/\s+/g,' ').slice(0,180)
   const image=/^https:\/\/(?:[\w-]+\.)+(?:susercontent\.com|shopeemobile\.com|shopee\.com\.br)\/[^\s\\]+$/i.test(x.imageUrl)?x.imageUrl:null
   const discount=Number(x.priceDiscountRate)||0
-  return {key:x.shopId+'-'+x.itemId,image,text:'🔥 *ACHADINHO SHOPEE* 🛍️  #publi\n\n*'+title+'*\n\n💰 A partir de *'+price+'*'+(discount>0?'\n🏷️ *'+discount+'% OFF*':'')+'\n\n👉 '+x.offerLink}
+  return {expires:Number(x.periodEndTime)||0,key:x.shopId+'-'+x.itemId,image,text:'🔥 *ACHADINHO SHOPEE* 🛍️  #publi\n\n*'+title+'*\n\n💰 A partir de *'+price+'*'+(discount>0?'\n🏷️ *'+discount+'% OFF*':'')+'\n\n👉 '+x.offerLink}
  })
 }
 export function evolution(account){
