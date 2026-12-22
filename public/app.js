@@ -225,7 +225,7 @@ function settings(){return {terms:$('terms').value,interval:+$('interval').value
 bind('preview',async()=>{
  $('items').textContent='Buscando novos produtos…'
  try{const d=await api('preview',settings());$('items').textContent=(d.term||'Prévia')+(d.items.length?' · '+d.items.length+' oferta(s)':' · Nenhuma novidade neste filtro.')+(d.next?' · Próxima busca: '+d.next:'')
- for(const item of d.items){const p=document.createElement('p');p.textContent=item.text;$('items').append(p)}}catch(e){$('items').replaceChildren();throw e}
+ for(const item of d.items){const p=document.createElement('p');p.textContent=item.text;if(item.image){const photo=document.createElement('img');photo.src=item.image;photo.alt='Foto do produto';photo.referrerPolicy='no-referrer';photo.style.cssText='display:block;width:160px;max-width:100%;border-radius:12px;margin-bottom:12px';photo.onerror=()=>photo.remove();p.prepend(photo)}$('items').append(p)}}catch(e){$('items').replaceChildren();throw e}
 })
 bind('save',async()=>{const d=await api('save',settings());dirty=false;stats(d);tell('Preferências salvas. Ative quando quiser começar.')})
 bind('activate',async()=>{if(dirty)return tell('Salve as alterações primeiro.');if(confirm('Ativar envios reais para '+ids.size+' grupo(s) autorizados do número +'+number+'?'))stats(await api('activate',{confirm:true}))})
