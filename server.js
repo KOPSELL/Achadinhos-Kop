@@ -52,6 +52,17 @@ async function verify(a){
  check(a.config.number===live.number&&a.config.ids.length&&a.config.ids.every(id=>live.groups.some(g=>g.id===id)),'Conta ou grupo mudou. Selecione os grupos e salve novamente.')
 }
 db.exec('CREATE TABLE IF NOT EXISTS previews(uid TEXT PRIMARY KEY, state TEXT NOT NULL)')
+db.exec('CREATE TABLE IF NOT EXISTS preview_cache(uid TEXT PRIMARY KEY,box TEXT)')
+function cachedOffers(id){
+ const box=sql('SELECT box FROM preview_cache WHERE uid=?').get(id)?.box
+ return box?open(box).filter(x=>Date.now()-x.at<1800000&&(!x.item.expires||x.item.expires>Date.now()/1000)):[]
+}
+function rememberOffers(id,term,min,batch){
+ if(!batch.length)return
+ const keys=new Set(batch.map(x=>x.key))
+ const rows=batch.map(item=>({term,min,item,at:Date.now()})).concat(cachedOffers(id).filter(x=>!keys.has(x.item.key)))
+ sql('INSERT OR REPLACE INTO preview_cache VALUES(?,?)').run(id,seal(rows.slice(0,90)))
+}
 async function previewOffers(id,a,c){
  const signature=JSON.stringify([c.terms,c.min])
  let state=JSON.parse(sql('SELECT state FROM previews WHERE uid=?').get(id)?.state||'{}')
@@ -59,7 +70,7 @@ async function previewOffers(id,a,c){
  const saveState=()=>sql('INSERT OR REPLACE INTO previews VALUES(?,?)').run(id,JSON.stringify(state))
  const recent=new Set(state.recent)
  const items=[]
- const until=Date.now()+24000
+ const until=Date.now()+35000
  let term,lastError
  for(let attempt=0;attempt<Math.max(3,c.terms.length)&&Date.now()<until;attempt++){
   const index=state.index
@@ -71,6 +82,7 @@ async function previewOffers(id,a,c){
   let batch
   try{batch=await offers(a.keys,term,c.min,page,true)}
   catch(e){if(!e.previewRetry)throw e;lastError=e;continue}
+  rememberOffers(id,term,c.min,batch)
   let more=false
   for(const item of batch){
    if(recent.has(item.key))continue
@@ -79,6 +91,16 @@ async function previewOffers(id,a,c){
   }
   state.pages[index]=more?page:page%10+1
   if(items.length)break
+ }
+ if(!items.length){
+  const rows=cachedOffers(id).filter(x=>x.min===c.min&&c.terms.includes(x.term))
+  const first=rows.find(x=>!recent.has(x.item.key))||rows[0]
+  if(first){
+   term=first.term+' · prévia salva em '+brasilTime(first.at)+' · confira o preço'
+   for(const row of rows)if(row.term===first.term&&row.at===first.at&&items.length<3&&(row===first||!recent.has(row.item.key))){
+    items.push(row.item);recent.add(row.item.key)
+   }
+  }
  }
  state.recent=[...recent].slice(-90)
  saveState()
@@ -102,7 +124,9 @@ async function processUser(id){
    sql('UPDATE users SET due=?,idx=?,note=? WHERE id=? AND active=1').run(Date.now()+c.interval*60000,cursor+1,'Buscando em '+tried.join(' → '),id)
    const page=1+Math.floor(cursor/c.terms.length)%5
    try{
-    const candidates=(await offers(a.keys,term,c.min,page)).filter(available)
+    const batch=await offers(a.keys,term,c.min,page)
+    rememberOffers(id,term,c.min,batch)
+    const candidates=batch.filter(available)
     item=candidates.find(x=>x.image)
     if(!backup&&candidates.length)backup={...candidates[0],term}
    }catch(e){
@@ -256,7 +280,7 @@ export async function handle(req,res){
   else if(action==='keys'){
    const keys={id:String(b.appId||'').trim(),secret:String(b.secret||'').trim()}
    check(/^\d+$/.test(keys.id)&&keys.secret,'Preencha as duas credenciais.')
-   await offers(keys,'casa',0);a.keys=keys;save(id,a)
+   await offers(keys,'casa',0);sql('DELETE FROM preview_cache WHERE uid=?').run(id);a.keys=keys;save(id,a)
   }else if(action==='preview'||action==='save'){
    check(a.keys,'Conecte a Shopee primeiro.')
    const c=settings(b)
