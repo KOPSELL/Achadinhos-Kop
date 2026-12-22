@@ -57,7 +57,7 @@ function guide(){
  $('scheduleLabel').textContent='A cada '+(interval>=60?interval/60+' h':interval+' min')+' · '+$('start').value+'h às '+$('end').value+'h · '+$('min').value+'% ou mais'
  const selected=new Set([...terms].map(normalized))
  for(const chip of $('chips').querySelectorAll('button[data-term]'))chip.setAttribute('aria-pressed',String(selected.has(normalized(chip.dataset.term))))
- if($('termCount'))$('termCount').textContent=' · '+terms.size+' de 20'+(terms.size>20?' — remova '+(terms.size-20):'')
+ if($('termCount'))$('termCount').textContent=' · '+terms.size+' de 25'+(terms.size>25?' — remova '+(terms.size-25):'')
  $('activate').hidden=active||dirty||!configured||!connected||!ids.size||!terms.size
 }
 let scheduleData,clockOffset=0
@@ -226,7 +226,7 @@ function addOptions(parent,options){
   chip.onclick=()=>{
    const t=searches(),current=[...t].find(x=>normalized(x)===normalized(term))
    if(current)t.delete(current)
-   else if(t.size>=20)return tell('Você pode escolher até 20 buscas. Remova uma para adicionar outra.')
+   else if(t.size>=25)return tell('Você pode escolher até 25 buscas. Remova uma para adicionar outra.')
    else t.add(term)
    $('terms').value=[...t].join(', ');change()
   }
@@ -245,7 +245,7 @@ for(const [title,options] of Object.entries({"Tecnologia e informática":["Noteb
  moreOptions.append(group)
 }
 $('chips').append(moreOptions)
-function settings(){const list=[...searches()];if(list.length>20)throw Error('Escolha até 20 buscas.');return {terms:list.join(', '),interval:+$('interval').value,min:+$('min').value,start:+$('start').value,end:+$('end').value,ids:[...ids],number}}
+function settings(){const list=[...searches()];if(list.length>25)throw Error('Escolha até 25 buscas.');return {terms:list.join(', '),interval:+$('interval').value,min:+$('min').value,start:+$('start').value,end:+$('end').value,ids:[...ids],number}}
 bind('preview',async()=>{
  $('items').textContent='Buscando novos produtos…'
  try{const d=await api('preview',settings());$('items').textContent=(d.term||'Prévia')+(d.items.length?' · '+d.items.length+' oferta(s)':' · Nenhuma novidade neste filtro.')+(d.next?' · Próxima busca: '+d.next:'')
