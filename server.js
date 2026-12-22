@@ -72,7 +72,13 @@ async function processUser(id){
    }
   }
   sql('UPDATE users SET note=? WHERE id=? AND active=1').run(term+(count?' · oferta aceita em '+count+' grupo(s).':' · nenhuma oferta nova.'),id)
- }catch(e){pause(id,'Pausado. '+safe(e))}
+ }catch(e){
+  if(e?.shopeeRetry){
+   sql('UPDATE users SET note=? WHERE id=? AND active=1').run(safe(e)+' Robô ativo. Nova busca no próximo intervalo.',id)
+   return
+  }
+  pause(id,'Pausado. '+safe(e))
+ }
 }
 let running=false
 async function tick(){
