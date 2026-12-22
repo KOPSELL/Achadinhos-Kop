@@ -12,7 +12,7 @@ export async function offers(keys,term,min,page=1){
  let nodes
  for(let attempt=0;attempt<3;attempt++){
  const limit=[12,6,4][attempt]
- const query='query { productOfferV2(keyword:'+JSON.stringify(term)+',page:'+page+',limit:'+limit+'){ nodes { itemId shopId productName priceMin priceDiscountRate offerLink periodEndTime } } }'
+ const query='query { productOfferV2(keyword:'+JSON.stringify(term)+',page:'+page+',limit:'+limit+'){ nodes { itemId shopId productName priceMin priceDiscountRate imageUrl offerLink periodEndTime } } }'
  try{
  const body=JSON.stringify({query}),time=Math.floor(Date.now()/1000)
  const sig=createHash('sha256').update(keys.id+time+body+keys.secret).digest('hex')
@@ -48,7 +48,9 @@ export async function offers(keys,term,min,page=1){
  return nodes.filter(x=>x.itemId&&x.productName&&Number(x.priceMin)>0&&Number(x.priceDiscountRate||0)>=min&&(!Number(x.periodEndTime)||Number(x.periodEndTime)>nowSeconds)&&/^https:\/\/(?:[\w-]+\.)*shopee\.(?:com\.br|ee)\//i.test(x.offerLink)).map(x=>{
   const price=Number(x.priceMin).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
   const title=x.productName.replace(/https?:\/\/\S+/gi,'').replace(/\s+/g,' ').slice(0,180)
-  return {key:x.shopId+'-'+x.itemId,text:'🛍️ *'+title+'*\n\nA partir de *'+price+'*'+(x.priceDiscountRate>0?' · '+Number(x.priceDiscountRate)+'% OFF':'')+'\n\n'+x.offerLink+'\n\nLink de afiliado • Posso receber comissão. Preço sujeito a alteração.'}
+  const image=/^https:\/\/(?:[\w-]+\.)+(?:susercontent\.com|shopeemobile\.com|shopee\.com\.br)\/[^\s\\]+$/i.test(x.imageUrl)?x.imageUrl:null
+  const discount=Number(x.priceDiscountRate)||0
+  return {key:x.shopId+'-'+x.itemId,image,text:'🔥 *ACHADINHO SHOPEE* 🛍️  #publi\n\n*'+title+'*\n\n💰 A partir de *'+price+'*'+(discount>0?'\n🏷️ *'+discount+'% OFF*':'')+'\n\n👉 '+x.offerLink}
  })
 }
 export function evolution(account){
@@ -122,7 +124,7 @@ export function evolution(account){
  }
 
  const subscribe=secret=>call('/webhook/set/'+name,{webhook:{enabled:true,url:new URL('/dispatch-events',process.env.APP_URL).href,headers:{'x-dispatch-key':secret},byEvents:false,base64:false,events:['MESSAGES_UPSERT']}})
- return {state,pair,groups,dispatchGroups,subscribe,logout:()=>call('/instance/logout/'+name,null,false,'DELETE'),send:(number,text)=>call('/message/sendText/'+name,{number,text})}
+ return {state,pair,groups,dispatchGroups,subscribe,logout:()=>call('/instance/logout/'+name,null,false,'DELETE'),send:(number,text,image)=>image?call('/message/sendMedia/'+name,{number,mediatype:'image',media:image,caption:text,fileName:'achadinho.jpg',mimetype:'image/jpeg'}):call('/message/sendText/'+name,{number,text})}
 }
 export function inWindow(config,now=new Date()){
  const hour=Number(now.toLocaleString('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',hourCycle:'h23'}))
