@@ -57,7 +57,39 @@ function guide(){
  for(const chip of $('chips').children)chip.setAttribute('aria-pressed',String(terms.has(chip.dataset.term)))
  $('activate').hidden=active||dirty||!configured||!connected||!ids.size||!terms.size
 }
+let scheduleData,clockOffset=0
+function nextSearch(now,due,start,end){
+ const base=Math.max(now,due)
+ const local=new Date(base-3*3600000)
+ const hour=local.getUTCHours()
+ if(hour>=start&&hour<end)return base
+ if(hour>=end)local.setUTCDate(local.getUTCDate()+1)
+ local.setUTCHours(start,0,0,0)
+ return local.getTime()+3*3600000
+}
+function renderClock(){
+ const d=scheduleData
+ if(!d||$('panel').hidden)return
+ let box=$('offerClock')
+ if(!box){
+  box=document.createElement('div');box.id='offerClock'
+  box.style.cssText='margin:10px 0 18px;padding:16px 20px;border-radius:18px;background:#172e2c;color:white;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap'
+  $('last').closest('.summary').after(box)
+  const label=document.createElement('div'),title=document.createElement('strong'),sub=document.createElement('div'),time=document.createElement('strong')
+  title.id='clockTitle';sub.id='clockDetail';time.id='clockTime'
+  sub.style.cssText='font-size:13px;color:#ccede3;margin-top:4px;overflow-wrap:anywhere'
+  time.style.cssText='font-size:26px;font-variant-numeric:tabular-nums;color:#85f3c8'
+  label.style.minWidth='0';label.append(title,sub);box.append(label,time)
+ }
+ const now=Date.now()+clockOffset
+ const seconds=Math.ceil((nextSearch(now,d.due,d.config.start,d.config.end)-now)/1000)
+ $('clockTitle').textContent=!d.active?'Envios pausados':seconds?'Próxima busca de oferta em':'Aguardando execução do robô'
+ $('clockDetail').textContent=d.active?'Categoria: '+(d.nextTerm||'automática')+' · Envio sujeito à disponibilidade': 'Ative o robô para iniciar a contagem.'
+ $('clockTime').textContent=d.active&&seconds?[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(v=>String(v).padStart(2,'0')).join(':'):'—'
+}
+setInterval(renderClock,1000)
 function stats(d){
+ scheduleData=d;clockOffset=(d.serverNow||Date.now())-Date.now();renderClock()
  active=d.active;$('badge').textContent=active?'● Ativo':'Pausado';$('badge').className=active?'on':''
  $('last').textContent=d.note||'Sem envios ainda.';$('total').textContent=d.accepted
  $('pause').hidden=!active;$('activate').hidden=active
@@ -191,15 +223,15 @@ for(const term of ['Eletrônicos','Casa','Moda','Beleza','Ferramentas','Celulare
 }
 function settings(){return {terms:$('terms').value,interval:+$('interval').value,min:+$('min').value,start:+$('start').value,end:+$('end').value,ids:[...ids],number}}
 bind('preview',async()=>{
- $('items').textContent='Buscando a primeira palavra-chave…'
- try{const d=await api('preview',settings());$('items').textContent=d.items.length?'Prévia da primeira busca':'Nenhuma oferta neste filtro.'
+ $('items').textContent='Buscando novos produtos…'
+ try{const d=await api('preview',settings());$('items').textContent=(d.term||'Prévia')+(d.items.length?' · '+d.items.length+' oferta(s)':' · Nenhuma novidade neste filtro.')+(d.next?' · Próxima busca: '+d.next:'')
  for(const item of d.items){const p=document.createElement('p');p.textContent=item.text;$('items').append(p)}}catch(e){$('items').replaceChildren();throw e}
 })
 bind('save',async()=>{const d=await api('save',settings());dirty=false;stats(d);tell('Preferências salvas. Ative quando quiser começar.')})
 bind('activate',async()=>{if(dirty)return tell('Salve as alterações primeiro.');if(confirm('Ativar envios reais para '+ids.size+' grupo(s) autorizados do número +'+number+'?'))stats(await api('activate',{confirm:true}))})
 bind('pause',async()=>stats(await api('pause')))
 api('me').then(enter).catch(()=>{if(location.search==='?disparos=1')openLogin(false)})
-setInterval(async()=>{if(!$('panel').hidden&&!document.hidden&&active){try{stats(await api('me'));if(dirty)change()}catch{}}},30000)
+setInterval(async()=>{if(!$('panel').hidden&&!document.hidden&&active){try{stats(await api('me'));if(dirty)change()}catch{}}},15000)
 const lesson=$('lessonVideo')
 const chapters=[...$('chapters').querySelectorAll('button')]
 for(const button of chapters)button.onclick=()=>{
