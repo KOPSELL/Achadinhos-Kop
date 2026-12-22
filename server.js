@@ -104,6 +104,10 @@ async function processUser(id){
   }
   sql('UPDATE users SET note=? WHERE id=? AND active=1').run(term+(count?' · oferta aceita em '+count+' grupo(s).':' · nenhuma oferta nova.'),id)
  }catch(e){
+  if(e?.systemError){
+   sql('UPDATE users SET due=?,note=? WHERE id=? AND active=1').run(Date.now()+120000,term+' · Shopee retornou erro 10000. Nova busca programada em 2 min.',id)
+   return
+  }
   if(e?.shopeeRetry){
    sql('UPDATE users SET note=? WHERE id=? AND active=1').run(safe(e)+' Robô ativo. Nova busca no próximo intervalo.',id)
    return
