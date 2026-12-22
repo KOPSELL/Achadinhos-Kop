@@ -1,9 +1,15 @@
 import {createHash} from 'node:crypto'
 export function check(value,reason){if(!value)throw Object.assign(new Error(reason),{safe:true})}
 export async function request(url,options,service){
- const r=await fetch(url,{...options,redirect:'error',signal:AbortSignal.timeout(15000)})
- check(r.ok,service+' respondeu HTTP '+r.status+'.')
- return r.json()
+ try{
+  const r=await fetch(url,{...options,redirect:'error',signal:AbortSignal.timeout(15000)})
+  if([408,502,503,504].includes(r.status))throw Error('temporary')
+  check(r.ok,service+' respondeu HTTP '+r.status+'.')
+  return await r.json()
+ }catch(e){
+  if(e?.safe)throw e
+  throw Object.assign(new Error(service+' sem resposta válida.'),{safe:true,temporaryConnection:true})
+ }
 }
 function retryNextCycle(reason){
  throw Object.assign(new Error(reason),{safe:true,shopeeRetry:true})
