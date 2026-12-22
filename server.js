@@ -110,6 +110,7 @@ async function previewOffers(id,a,c){
 async function processUser(id){
  const u=get(id),a=open(u.box),c=a.config
  if(!u.active||u.due>Date.now()||!inWindow(c))return
+ let sending=false
  let term,item
  const tried=[]
  let backup,errors=0
@@ -147,14 +148,21 @@ async function processUser(id){
     if(!inWindow(c)||!get(id).active)break
     const reserved=sql("INSERT OR IGNORE INTO history VALUES(?,?,?,?,'pending')").run(id,gid,item.key,Date.now())
     if(!reserved.changes)continue
+    sending=true
     const reply=await evolution(a).send(gid,item.text,item.image)
-    check(reply?.key?.id,'Envio sem confirmação. Confira o grupo.')
+    if(!reply?.key?.id)throw Object.assign(new Error('Sem confirmação'),{temporaryConnection:true})
+    sending=false
     sql("UPDATE history SET status='ok',stamp=? WHERE uid=? AND gid=? AND product=?").run(Date.now(),id,gid,item.key)
     count++
    }
   }
   sql('UPDATE users SET due=?,note=? WHERE id=? AND active=1').run(Date.now()+c.interval*60000,tried.join(' → ')+(count?' · '+term+(item.image?' com foto':' sem foto')+' · oferta aceita em '+count+' grupo(s).':' · nenhuma oferta nova.'),id)
  }catch(e){
+  if(e?.temporaryConnection){
+   const note=sending?'WhatsApp sem confirmação. Confira o grupo. A oferta não será repetida.':'Falha temporária ao consultar o WhatsApp. Nova tentativa em 2 min.'
+   sql('UPDATE users SET due=?,note=? WHERE id=? AND active=1').run(Date.now()+(sending?c.interval:2)*60000,note,id)
+   return
+  }
   if(e?.systemError){
    sql('UPDATE users SET due=?,note=? WHERE id=? AND active=1').run(Date.now()+120000,term+' · Shopee retornou erro 10000. Nova busca programada em 2 min.',id)
    return
