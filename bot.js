@@ -8,8 +8,8 @@ export async function request(url,options,service){
 function retryNextCycle(reason){
  throw Object.assign(new Error(reason),{safe:true,shopeeRetry:true})
 }
-export async function offers(keys,term,min){
- const query='query { productOfferV2(keyword:'+JSON.stringify(term)+',page:1,limit:30){ nodes { itemId shopId productName priceMin priceDiscountRate offerLink periodEndTime } } }'
+export async function offers(keys,term,min,page=1){
+ const query='query { productOfferV2(keyword:'+JSON.stringify(term)+',page:'+page+',limit:30){ nodes { itemId shopId productName priceMin priceDiscountRate offerLink periodEndTime } } }'
  let nodes
  for(let attempt=0;attempt<3;attempt++){
  try{
