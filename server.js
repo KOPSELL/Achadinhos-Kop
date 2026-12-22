@@ -32,9 +32,11 @@ async function exclusive(id,fn){
  locks.add(id);try{return await fn()}finally{locks.delete(id)}
 }
 const get=id=>sql('SELECT * FROM users WHERE id=?').get(id)
+const brasilTime=stamp=>new Date(stamp).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
 function summary(u){
+ const last=sql("SELECT max(stamp) AS stamp FROM history WHERE uid=? AND status='ok'").get(u.id).stamp
  const a=open(u.box)
- return {serverNow:Date.now(),nextTerm:a.config.terms[u.idx%a.config.terms.length],tutorial:progress(u.id),email:u.email,configured:!!a.keys,active:!!u.active,config:a.config,note:u.note,due:u.due,accepted:sql("SELECT count(*) AS n FROM history WHERE uid=? AND status='ok'").get(u.id).n}
+ return {serverNow:Date.now(),nextTerm:a.config.terms[u.idx%a.config.terms.length],tutorial:progress(u.id),email:u.email,configured:!!a.keys,active:!!u.active,config:a.config,note:(u.note||"")+(last?" · Último envio aceito: "+brasilTime(last):""),due:u.due,accepted:sql("SELECT count(*) AS n FROM history WHERE uid=? AND status='ok'").get(u.id).n}
 }
 function pause(id,msg){sql('UPDATE users SET active=0,note=? WHERE id=?').run(msg,id)}
 function save(id,a){sql('UPDATE users SET box=?,active=0,idx=0,note=? WHERE id=?').run(seal(a),'Configuração salva. Robô pausado.',id)}
@@ -80,15 +82,31 @@ async function previewOffers(id,a,c){
 async function processUser(id){
  const u=get(id),a=open(u.box),c=a.config
  if(!u.active||u.due>Date.now()||!inWindow(c))return
- const term=c.terms[u.idx%c.terms.length]
- sql('UPDATE users SET due=?,idx=idx+1 WHERE id=?').run(Date.now()+c.interval*60000,id)
+ let term,item
+ const tried=[]
+ const deadline=Date.now()+45000
  try{
-  const page=1+Math.floor(u.idx/c.terms.length)%5
-  const items=await offers(a.keys,term,c.min,page)
   const seen=sql('SELECT 1 FROM history WHERE uid=? AND gid=? AND product=?')
   const available=x=>c.ids.some(g=>!seen.get(id,g,x.key))
-  let item=items.find(available)
-  if(!item)item=(await offers(a.keys,term,c.min,page===1?2:1)).find(available)
+  for(let n=0;n<3&&Date.now()<deadline;n++){
+   if(!get(id).active||!inWindow(c))return
+   const cursor=u.idx+n
+   term=c.terms[cursor%c.terms.length]
+   tried.push(term)
+   sql('UPDATE users SET due=?,idx=?,note=? WHERE id=? AND active=1').run(Date.now()+c.interval*60000,cursor+1,'Buscando em '+tried.join(' → '),id)
+   const page=1+Math.floor(cursor/c.terms.length)%5
+   try{
+    item=(await offers(a.keys,term,c.min,page)).find(available)
+   }catch(e){
+    if(e?.systemError&&n<2&&Date.now()<deadline)continue
+    throw e
+   }
+   if(item)break
+  }
+  if(!item){
+   sql('UPDATE users SET due=?,note=? WHERE id=? AND active=1').run(Date.now()+120000,tried.join(' → ')+' · Sem oferta nova elegível. Nova busca em 2 min.',id)
+   return
+  }
   let count=0
   if(item){
    await verify(a)
@@ -98,11 +116,11 @@ async function processUser(id){
     if(!reserved.changes)continue
     const reply=await evolution(a).send(gid,item.text)
     check(reply?.key?.id,'Envio sem confirmação. Confira o grupo.')
-    sql("UPDATE history SET status='ok' WHERE uid=? AND gid=? AND product=?").run(id,gid,item.key)
+    sql("UPDATE history SET status='ok',stamp=? WHERE uid=? AND gid=? AND product=?").run(Date.now(),id,gid,item.key)
     count++
    }
   }
-  sql('UPDATE users SET note=? WHERE id=? AND active=1').run(term+(count?' · oferta aceita em '+count+' grupo(s).':' · nenhuma oferta nova.'),id)
+  sql('UPDATE users SET due=?,note=? WHERE id=? AND active=1').run(Date.now()+c.interval*60000,tried.join(' → ')+(count?' · oferta aceita em '+count+' grupo(s).':' · nenhuma oferta nova.'),id)
  }catch(e){
   if(e?.systemError){
    sql('UPDATE users SET due=?,note=? WHERE id=? AND active=1').run(Date.now()+120000,term+' · Shopee retornou erro 10000. Nova busca programada em 2 min.',id)
