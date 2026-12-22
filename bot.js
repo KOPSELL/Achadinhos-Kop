@@ -42,7 +42,8 @@ export async function offers(keys,term,min){
   await new Promise(resolve=>setTimeout(resolve,600*2**attempt+Math.random()*300))
  }
  }
- return nodes.filter(x=>x.itemId&&x.productName&&Number(x.priceMin)>0&&Number(x.priceDiscountRate||0)>=min&&(!Number(x.periodEndTime)||Number(x.periodEndTime)>time)&&/^https:\/\/(?:[\w-]+\.)*shopee\.(?:com\.br|ee)\//i.test(x.offerLink)).map(x=>{
+ const nowSeconds=Math.floor(Date.now()/1000)
+ return nodes.filter(x=>x.itemId&&x.productName&&Number(x.priceMin)>0&&Number(x.priceDiscountRate||0)>=min&&(!Number(x.periodEndTime)||Number(x.periodEndTime)>nowSeconds)&&/^https:\/\/(?:[\w-]+\.)*shopee\.(?:com\.br|ee)\//i.test(x.offerLink)).map(x=>{
   const price=Number(x.priceMin).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
   const title=x.productName.replace(/https?:\/\/\S+/gi,'').replace(/\s+/g,' ').slice(0,180)
   return {key:x.shopId+'-'+x.itemId,text:'🛍️ *'+title+'*\n\nA partir de *'+price+'*'+(x.priceDiscountRate>0?' · '+Number(x.priceDiscountRate)+'% OFF':'')+'\n\n'+x.offerLink+'\n\nLink de afiliado • Posso receber comissão. Preço sujeito a alteração.'}
