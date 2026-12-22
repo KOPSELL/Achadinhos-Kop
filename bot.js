@@ -9,13 +9,14 @@ function retryNextCycle(reason){
  throw Object.assign(new Error(reason),{safe:true,shopeeRetry:true})
 }
 export async function offers(keys,term,min,page=1){
- const query='query { productOfferV2(keyword:'+JSON.stringify(term)+',page:'+page+',limit:30){ nodes { itemId shopId productName priceMin priceDiscountRate offerLink periodEndTime } } }'
  let nodes
  for(let attempt=0;attempt<3;attempt++){
+ const limit=[12,6,4][attempt]
+ const query='query { productOfferV2(keyword:'+JSON.stringify(term)+',page:'+page+',limit:'+limit+'){ nodes { itemId shopId productName priceMin priceDiscountRate offerLink periodEndTime } } }'
  try{
  const body=JSON.stringify({query}),time=Math.floor(Date.now()/1000)
  const sig=createHash('sha256').update(keys.id+time+body+keys.secret).digest('hex')
- const response=await fetch('https://open-api.affiliate.shopee.com.br/graphql',{method:'POST',body,redirect:'error',signal:AbortSignal.timeout(5000),headers:{'Content-Type':'application/json',Authorization:'SHA256 Credential='+keys.id+', Timestamp='+time+', Signature='+sig}})
+ const response=await fetch('https://open-api.affiliate.shopee.com.br/graphql',{method:'POST',body,redirect:'error',signal:AbortSignal.timeout(10000),headers:{'Content-Type':'application/json',Authorization:'SHA256 Credential='+keys.id+', Timestamp='+time+', Signature='+sig}})
  const status=response.status
  if(status===429)retryNextCycle('Limite de consultas da Shopee atingido. Aguarde antes de tentar novamente.')
  if(status===401||status===403)check(false,'Acesso recusado pela Shopee. Confira as credenciais e a permissão da API.')
@@ -34,12 +35,13 @@ export async function offers(keys,term,min,page=1){
  if(/permission|forbidden|denied|unauthoriz|not authorized/i.test(message))check(false,'Confira a permissão da API de afiliados na Shopee'+suffix+'.')
  if(/invalid signature|invalid credential|invalid app|secret|timestamp/i.test(message))check(false,'A Shopee recusou a autenticação'+suffix+'. Confira App ID e Secret. Se estiverem corretos, verifique o relógio do servidor.')
  if(/cannot query field|syntax error|unknown argument/i.test(message))check(false,'Formato da consulta incompatível com a Shopee'+suffix+'.')
+ if(attempt===2&&code==='10000')throw Object.assign(new Error('Erro 10000 na consulta à Shopee.'),{safe:true,shopeeRetry:true,systemError:true})
  if(attempt===2)retryNextCycle('Shopee não retornou ofertas em três tentativas'+suffix+'. Tente novamente mais tarde.')
  throw Error('temporary')
  }catch(e){
   if(e.safe)throw e
   if(attempt===2)retryNextCycle('Shopee indisponível após três tentativas. Tente novamente mais tarde.')
-  await new Promise(resolve=>setTimeout(resolve,600*2**attempt+Math.random()*300))
+  await new Promise(resolve=>setTimeout(resolve,1100*2**attempt+Math.random()*300))
  }
  }
  const nowSeconds=Math.floor(Date.now()/1000)
