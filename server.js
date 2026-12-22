@@ -84,11 +84,11 @@ async function processUser(id){
  if(!u.active||u.due>Date.now()||!inWindow(c))return
  let term,item
  const tried=[]
- const deadline=Date.now()+45000
+ let backup,errors=0
  try{
   const seen=sql('SELECT 1 FROM history WHERE uid=? AND gid=? AND product=?')
   const available=x=>c.ids.some(g=>!seen.get(id,g,x.key))
-  for(let n=0;n<3&&Date.now()<deadline;n++){
+  for(let n=0;n<Math.max(3,c.terms.length);n++){
    if(!get(id).active||!inWindow(c))return
    const cursor=u.idx+n
    term=c.terms[cursor%c.terms.length]
@@ -96,15 +96,18 @@ async function processUser(id){
    sql('UPDATE users SET due=?,idx=?,note=? WHERE id=? AND active=1').run(Date.now()+c.interval*60000,cursor+1,'Buscando em '+tried.join(' → '),id)
    const page=1+Math.floor(cursor/c.terms.length)%5
    try{
-    item=(await offers(a.keys,term,c.min,page)).find(available)
+    const candidates=(await offers(a.keys,term,c.min,page)).filter(available)
+    item=candidates.find(x=>x.image)
+    if(!backup&&candidates.length)backup={...candidates[0],term}
    }catch(e){
-    if(e?.systemError&&n<2&&Date.now()<deadline)continue
+    if(e?.systemError){errors++;continue}
     throw e
    }
    if(item)break
   }
+  if(!item&&backup){item=backup;term=backup.term}
   if(!item){
-   sql('UPDATE users SET due=?,note=? WHERE id=? AND active=1').run(Date.now()+120000,tried.join(' → ')+' · Sem oferta nova elegível. Nova busca em 2 min.',id)
+   sql('UPDATE users SET due=?,note=? WHERE id=? AND active=1').run(Date.now()+120000,tried.join(' → ')+(errors?' · '+errors+' falha(s) da Shopee.':'')+' · Sem oferta nova elegível. Nova busca em 2 min.',id)
    return
   }
   let count=0
@@ -114,13 +117,13 @@ async function processUser(id){
     if(!inWindow(c)||!get(id).active)break
     const reserved=sql("INSERT OR IGNORE INTO history VALUES(?,?,?,?,'pending')").run(id,gid,item.key,Date.now())
     if(!reserved.changes)continue
-    const reply=await evolution(a).send(gid,item.text)
+    const reply=await evolution(a).send(gid,item.text,item.image)
     check(reply?.key?.id,'Envio sem confirmação. Confira o grupo.')
     sql("UPDATE history SET status='ok',stamp=? WHERE uid=? AND gid=? AND product=?").run(Date.now(),id,gid,item.key)
     count++
    }
   }
-  sql('UPDATE users SET due=?,note=? WHERE id=? AND active=1').run(Date.now()+c.interval*60000,tried.join(' → ')+(count?' · oferta aceita em '+count+' grupo(s).':' · nenhuma oferta nova.'),id)
+  sql('UPDATE users SET due=?,note=? WHERE id=? AND active=1').run(Date.now()+c.interval*60000,tried.join(' → ')+(count?' · '+term+(item.image?' com foto':' sem foto')+' · oferta aceita em '+count+' grupo(s).':' · nenhuma oferta nova.'),id)
  }catch(e){
   if(e?.systemError){
    sql('UPDATE users SET due=?,note=? WHERE id=? AND active=1').run(Date.now()+120000,term+' · Shopee retornou erro 10000. Nova busca programada em 2 min.',id)
@@ -182,7 +185,7 @@ export async function handle(req,res){
   const user=currentUser(req)
   if(!user){res.writeHead(302,{Location:'/?disparos=1'});return res.end()}
   res.setHeader('Content-Type','text/html; charset=utf-8')
-  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'")
+  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.susercontent.com https://*.shopeemobile.com https://*.shopee.com.br; frame-ancestors 'none'; base-uri 'none'")
   return res.end(dispatchPage.replace('SESSION_MARK',hash('dispatch:'+user.session)))
  }
  if(req.method==='GET'&&assets.has(path)){
