@@ -7,11 +7,38 @@ export async function request(url,options,service){
 }
 export async function offers(keys,term,min){
  const query='query { productOfferV2(keyword:'+JSON.stringify(term)+',page:1,limit:30){ nodes { itemId shopId productName priceMin priceDiscountRate offerLink periodEndTime } } }'
+ let nodes
+ for(let attempt=0;attempt<3;attempt++){
+ try{
  const body=JSON.stringify({query}),time=Math.floor(Date.now()/1000)
  const sig=createHash('sha256').update(keys.id+time+body+keys.secret).digest('hex')
- const data=await request('https://open-api.affiliate.shopee.com.br/graphql',{method:'POST',body,headers:{'Content-Type':'application/json',Authorization:'SHA256 Credential='+keys.id+', Timestamp='+time+', Signature='+sig}},'Shopee')
- const nodes=data.data?.productOfferV2?.nodes
- check(!data.errors?.length&&Array.isArray(nodes),'Shopee recusou a consulta. Confira App ID, segredo e permissão da API de afiliados.')
+ const response=await fetch('https://open-api.affiliate.shopee.com.br/graphql',{method:'POST',body,redirect:'error',signal:AbortSignal.timeout(5000),headers:{'Content-Type':'application/json',Authorization:'SHA256 Credential='+keys.id+', Timestamp='+time+', Signature='+sig}})
+ const status=response.status
+ if(status===429)check(false,'Limite de consultas da Shopee atingido. Aguarde antes de tentar novamente.')
+ if(status===401||status===403)check(false,'Acesso recusado pela Shopee. Confira as credenciais e a permissão da API.')
+ if(!response.ok){
+  check(status===408||status>=500,'Shopee respondeu HTTP '+status+'.')
+  throw Error('temporary')
+ }
+ const data=await response.json()
+ nodes=data?.data?.productOfferV2?.nodes
+ if(!data?.errors?.length&&Array.isArray(nodes))break
+ const error=data?.errors?.[0]
+ const code=String(error?.extensions?.code??error?.code??'')
+ const message=String(error?.message||'')
+ const suffix=/^\d{3,6}$/.test(code)?' (código '+code+')':''
+ if(/rate limit|too many|quota|throttl/i.test(message))check(false,'Limite da Shopee atingido'+suffix+'. Tente mais tarde.')
+ if(/permission|forbidden|denied|unauthoriz|not authorized/i.test(message))check(false,'Confira a permissão da API de afiliados na Shopee'+suffix+'.')
+ if(/invalid signature|invalid credential|invalid app|secret|timestamp/i.test(message))check(false,'A Shopee recusou a autenticação'+suffix+'. Confira App ID e Secret. Se estiverem corretos, verifique o relógio do servidor.')
+ if(/cannot query field|syntax error|unknown argument/i.test(message))check(false,'Formato da consulta incompatível com a Shopee'+suffix+'.')
+ if(attempt===2)check(false,'Shopee não retornou ofertas em três tentativas'+suffix+'. Tente novamente mais tarde.')
+ throw Error('temporary')
+ }catch(e){
+  if(e.safe)throw e
+  if(attempt===2)check(false,'Shopee indisponível após três tentativas. Tente novamente mais tarde.')
+  await new Promise(resolve=>setTimeout(resolve,600*2**attempt+Math.random()*300))
+ }
+ }
  return nodes.filter(x=>x.itemId&&x.productName&&Number(x.priceMin)>0&&Number(x.priceDiscountRate||0)>=min&&(!Number(x.periodEndTime)||Number(x.periodEndTime)>time)&&/^https:\/\/(?:[\w-]+\.)*shopee\.(?:com\.br|ee)\//i.test(x.offerLink)).map(x=>{
   const price=Number(x.priceMin).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
   const title=x.productName.replace(/https?:\/\/\S+/gi,'').replace(/\s+/g,' ').slice(0,180)
