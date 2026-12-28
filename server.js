@@ -36,7 +36,7 @@ const brasilTime=stamp=>new Date(stamp).toLocaleString('pt-BR',{timeZone:'Americ
 function summary(u){
  const last=sql("SELECT max(stamp) AS stamp FROM history WHERE uid=? AND status='ok'").get(u.id).stamp
  const a=open(u.box)
- return {serverNow:Date.now(),nextTerm:a.config.terms[u.idx%a.config.terms.length],tutorial:progress(u.id),email:u.email,configured:!!a.keys,active:!!u.active,config:a.config,note:(u.note||"")+(last?" · Último envio aceito: "+brasilTime(last):""),due:u.due,accepted:sql("SELECT count(*) AS n FROM history WHERE uid=? AND status='ok'").get(u.id).n}
+ return {serverNow:Date.now(),nextTerm:a.config.terms[u.idx%a.config.terms.length],tutorial:progress(u.id),email:u.email,configured:!!a.keys,active:!!u.active,config:a.config,note:(u.note||"")+(u.active&&lastScan?" · Agendador verificado: "+brasilTime(lastScan):"")+(last?" · Último envio aceito: "+brasilTime(last):""),due:u.due,accepted:sql("SELECT count(*) AS n FROM history WHERE uid=? AND status='ok'").get(u.id).n}
 }
 function pause(id,msg){sql('UPDATE users SET active=0,note=? WHERE id=?').run(msg,id)}
 function save(id,a){sql('UPDATE users SET box=?,active=0,idx=0,note=? WHERE id=?').run(seal(a),'Configuração salva. Robô pausado.',id)}
@@ -113,42 +113,55 @@ async function processUser(id){
  let sending=false
  let term,item
  const tried=[]
- let backup,errors=0
+ let backup,errors=0,fromCache=false
+ const deadline=Date.now()+45000
  try{
   const seen=sql('SELECT 1 FROM history WHERE uid=? AND gid=? AND product=?')
-  const available=x=>c.ids.some(g=>!seen.get(id,g,x.key))
-  for(let n=0;n<Math.max(3,c.terms.length);n++){
+  const fresh=x=>!x.expires||x.expires>Date.now()/1000
+  const available=x=>fresh(x)&&c.ids.some(g=>!seen.get(id,g,x.key))
+  // The preview path makes a single bounded request. Rotate before retrying a failing term.
+  for(let n=0;n<Math.max(3,c.terms.length)&&Date.now()<deadline;n++){
    if(!get(id).active||!inWindow(c))return
    const cursor=u.idx+n
    term=c.terms[cursor%c.terms.length]
    tried.push(term)
-   sql('UPDATE users SET due=?,idx=?,note=? WHERE id=? AND active=1').run(Date.now()+c.interval*60000,cursor+1,'Buscando em '+tried.join(' → '),id)
-   const page=1+Math.floor(cursor/c.terms.length)%5
+   sql('UPDATE users SET idx=?,note=? WHERE id=? AND active=1').run(cursor+1,'Buscando em '+term+' · tentativa '+tried.length,id)
+   const page=1+Math.floor(cursor/c.terms.length)%10
    try{
-    const batch=await offers(a.keys,term,c.min,page)
+    const batch=await offers(a.keys,term,c.min,page,true)
     rememberOffers(id,term,c.min,batch)
     const candidates=batch.filter(available)
     item=candidates.find(x=>x.image)
     if(!backup&&candidates.length)backup={...candidates[0],term}
    }catch(e){
-    if(e?.systemError){errors++;continue}
-    throw e
+    if(!e?.previewRetry)throw e
+    errors++
+    if(errors>=4)break
    }
    if(item)break
+   if(n+1<Math.max(3,c.terms.length))await new Promise(resolve=>setTimeout(resolve,450))
   }
-  if(!item&&backup){item=backup;term=backup.term}
   if(!item){
-   sql('UPDATE users SET due=?,note=? WHERE id=? AND active=1').run(Date.now()+120000,tried.join(' → ')+(errors?' · '+errors+' falha(s) da Shopee.':'')+' · Sem oferta nova elegível. Nova busca em 2 min.',id)
+   const rows=cachedOffers(id).filter(x=>x.min===c.min&&c.terms.includes(x.term)&&available(x.item)&&
+    (x.item.expires||Date.now()-x.at<600000))
+   const row=rows.find(x=>x.item.image)||(!backup&&rows[0])
+   if(row){item=row.item;term=row.term;fromCache=true}
+   else if(backup&&available(backup)){item=backup;term=backup.term}
+  }
+  if(!item){
+   const note=tried.length+' busca(s) · '+(errors?errors+' falha(s) temporária(s) da Shopee. ':'')+'Sem oferta nova elegível. Nova busca em 2 min.'
+   sql('UPDATE users SET due=?,note=? WHERE id=? AND active=1').run(Date.now()+120000,note,id)
    return
   }
   let count=0
   if(item){
    await verify(a)
    for(const gid of c.ids){
-    if(!inWindow(c)||!get(id).active)break
+    if(!inWindow(c)||!get(id).active||!fresh(item))break
     const reserved=sql("INSERT OR IGNORE INTO history VALUES(?,?,?,?,'pending')").run(id,gid,item.key,Date.now())
     if(!reserved.changes)continue
     sending=true
+    sql('UPDATE users SET due=? WHERE id=?').run(Date.now()+c.interval*60000,id)
     const reply=await evolution(a).send(gid,item.text,item.image)
     if(!reply?.key?.id)throw Object.assign(new Error('Sem confirmação'),{temporaryConnection:true})
     sending=false
@@ -156,7 +169,7 @@ async function processUser(id){
     count++
    }
   }
-  sql('UPDATE users SET due=?,note=? WHERE id=? AND active=1').run(Date.now()+c.interval*60000,tried.join(' → ')+(count?' · '+term+(item.image?' com foto':' sem foto')+' · oferta aceita em '+count+' grupo(s).':' · nenhuma oferta nova.'),id)
+  sql('UPDATE users SET due=?,note=? WHERE id=? AND active=1').run(Date.now()+(count?c.interval:2)*60000,tried.length+' busca(s)'+(errors?' · '+errors+' falha(s) temporária(s) da Shopee':'')+(fromCache?' · oferta recente em reserva':'')+(count?' · '+term+(item.image?' com foto':' sem foto')+' · oferta aceita em '+count+' grupo(s).':' · nenhuma oferta nova.'),id)
  }catch(e){
   if(e?.temporaryConnection){
    const note=sending?'WhatsApp sem confirmação. Confira o grupo. A oferta não será repetida.':'Falha temporária ao consultar o WhatsApp. Nova tentativa em 2 min.'
@@ -168,20 +181,28 @@ async function processUser(id){
    return
   }
   if(e?.shopeeRetry){
-   sql('UPDATE users SET note=? WHERE id=? AND active=1').run(safe(e)+' Robô ativo. Nova busca no próximo intervalo.',id)
+   sql('UPDATE users SET due=?,note=? WHERE id=? AND active=1').run(Date.now()+c.interval*60000,safe(e)+' Robô ativo. Nova busca no próximo intervalo.',id)
    return
   }
   pause(id,'Pausado. '+safe(e))
  }
 }
-let running=false
+// One server instance, one lock per account shared by cron, timer and manual operations.
+let workers=0,lastScan=0
 async function tick(){
- if(running)return
- running=true
- try{for(const {id} of sql('SELECT id FROM users WHERE active=1 AND due<=?').all(Date.now())){
-  if(!locks.has(id))await exclusive(id,()=>processUser(id)).catch(()=>pause(id,'Confira a configuração.'))
- }}finally{running=false}
+ lastScan=Date.now()
+ const jobs=[]
+ for(const {id} of sql('SELECT id FROM users WHERE active=1 AND due<=? ORDER BY due,id').all(Date.now())){
+  if(workers>=4)break
+  if(locks.has(id))continue
+  try{if(!inWindow(open(get(id).box).config))continue}
+  catch{pause(id,'Confira a configuração.');continue}
+  workers++
+  jobs.push(exclusive(id,()=>processUser(id)).catch(()=>pause(id,'Confira a configuração.')).finally(()=>{workers--}))
+ }
+ await Promise.all(jobs)
 }
+function runScheduler(){void tick().catch(()=>console.error('Falha no agendamento'))}
 const dispatch=campaigns({sql,db,open,seal,get,exclusive,hash})
 const assets=new Map(['index.html','app.js','style.css','disparos.js'].map(p=>['/'+p,readFileSync('public/'+p)]))
 const video=readFileSync('public/guia.mp4'),cover=readFileSync('public/guia.png')
@@ -219,6 +240,11 @@ export async function handle(req,res){
  const pathname=req.url.split('?',1)[0]
  const path=pathname==='/'?'/index.html':pathname
  if(['GET','HEAD'].includes(req.method)&&['/guia.mp4','/guia.png'].includes(path))return serveGuide(req,res,path)
+ if(path==='/status'&&req.method==='GET'){
+  const healthy=lastScan>0&&Date.now()-lastScan<90000
+  res.writeHead(healthy?200:503,{'Content-Type':'text/plain; charset=utf-8'})
+  return res.end('Achadinhos Kop · Agendador '+(healthy?'ativo':'aguardando verificação')+(lastScan?' · Última verificação em Brasília: '+brasilTime(lastScan):''))
+ }
  if(path==='/disparos'&&req.method==='GET'){
   const user=currentUser(req)
   if(!user){res.writeHead(302,{Location:'/?disparos=1'});return res.end()}
@@ -233,7 +259,7 @@ export async function handle(req,res){
  if(req.method!=='POST')return respond({},404)
  if(path==='/tick'){
   if(hash(req.headers['x-cron-token']||'')!==hash(env.CRON_SECRET))return respond({},403)
-  if(!running)void tick().catch(()=>console.error('Falha no agendamento'))
+  runScheduler()
   return respond({accepted:true},202)
  }
  if(path==='/dispatch-events'){
@@ -299,10 +325,15 @@ export async function handle(req,res){
   }else if(action==='activate'){
    check(a.keys&&b.confirm===true,'Confirme a ativação.')
    await verify(a)
-   sql('UPDATE users SET active=1,due=?,note=? WHERE id=?').run(Date.now(),'Aguardando o próximo ciclo do n8n.',id)
+   sql('UPDATE users SET active=1,due=?,note=? WHERE id=?').run(Date.now(),'Ativo. Aguardando a próxima verificação do servidor.',id)
   }else check(false,'Comando inválido.')
   return summary(get(id))
  }))
  }catch(e){respond({error:safe(e)},400)}
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)http.createServer(handle).listen(Number(env.PORT||3000),'0.0.0.0')
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ http.createServer(handle).listen(Number(env.PORT||3000),'0.0.0.0',()=>{
+  setInterval(runScheduler,30000).unref()
+  runScheduler()
+ })
+}

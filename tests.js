@@ -70,7 +70,7 @@ test('duas contas, QR, credenciais, grupo, deduplicação e pausa',async()=>{
  await call(a,'tutorial',{step:2,done:!i})
  assert((await call(a,'me')).active)
  assert.equal((await fetch(root+'/tick',{method:'POST',headers:{'x-cron-token':secret}})).status,202)
- await wait(150)
+ await wait(1300)
  assert.equal((await call(a,'me')).accepted,1)
  assert(!(await call(a,'pause')).active)
  }
@@ -126,6 +126,50 @@ test('duas contas, QR, credenciais, grupo, deduplicação e pausa',async()=>{
   assert.equal((await act(a,{action:'status'})).stage,'finalizada')
   assert.equal((await act(b,{action:'status'})).ok,0)
  }finally{Date.now=realNow}
+ // The internal scheduler and the authenticated n8n webhook may fire together.
+ const trigger=()=>fetch(root+'/tick',{method:'POST',headers:{'x-cron-token':secret}})
+ let mode='partial',queries=0,accepted=0
+ global.fetch=async(url,opt)=>{
+  if(url.includes('shopee.com.br')){
+   queries++
+   if(mode==='limited')return {ok:false,status:429}
+   if(mode==='down'||queries===1)return {ok:true,json:async()=>({errors:[{extensions:{code:1000}}]})}
+   return {ok:true,json:async()=>({data:{productOfferV2:{nodes:[1,2,3].map(itemId=>({itemId,shopId:7,productName:'Oferta',priceMin:15,priceDiscountRate:40,periodEndTime:Math.floor(Date.now()/1000)+(itemId===2?120:3600),imageUrl:'https://img.susercontent.com/a',offerLink:'https://s.shopee.com.br/'+itemId}))}}})}
+  }
+  if(url.includes('sendMedia')){accepted++;return {ok:true,json:async()=>({key:{id:'mock'}})}}
+  return mock(url,opt)
+ }
+ try{
+  assert((await call(a,'save',{...params,terms:'casa,cozinha'})).config)
+  assert((await call(a,'activate',{confirm:true})).active)
+  await Promise.all([trigger(),trigger()])
+  await wait(900)
+  const first=await call(a,'me')
+  assert.equal(accepted,1)
+  assert.equal(queries,2)
+  await trigger();await wait(80)
+  assert.equal(accepted,1)
+  Date.now=()=>first.due+1
+  mode='down'
+  await trigger();await wait(1350)
+  const second=await call(a,'me')
+  assert.equal(accepted,2)
+  assert.match(second.note,/reserva/)
+  assert(second.active)
+  Date.now=()=>second.due+1
+  await trigger();await wait(1350)
+  const third=await call(a,'me')
+  assert.equal(accepted,2)
+  assert.match(third.note,/Sem oferta nova/)
+  assert.equal(third.due-Date.now(),120000)
+  mode='limited'
+  Date.now=()=>third.due+1
+  await trigger();await wait(100)
+  const limited=await call(a,'me')
+  assert.equal(limited.due-Date.now(),600000)
+  assert.equal(accepted,2)
+  await call(a,'pause')
+ }finally{Date.now=realNow;global.fetch=mock}
  await call(a,'logout')
  assert((await act(a,{action:'status'})).error)
  }finally{global.fetch=original}
@@ -139,7 +183,7 @@ test('simulador, acesso por convite e login',async()=>{
   elements[id]={value:'',setAttribute(){},focus(){},showModal(){this.open=true}}
  }
  const $=id=>elements[id]
- for(const [,id] of app.matchAll(/\$\('([^']+)'\)/g))assert($(id),id)
+ for(const [,id] of app.matchAll(/\$\('([^']+)'\)/g))assert($(id)||app.includes(".id='"+id+"'"),id)
  const join={}
  Object.assign($('sales'),{value:3});$('ticket').value=100;$('rate').value=8
  const init=app.slice(app.indexOf('function setSignup'),app.indexOf("bind('login'"))
