@@ -258,3 +258,21 @@ test('Disparos usa a sessão da página sem pedir senha ou transmitir credenciai
  assert.deepEqual(actions,['status','connection'])
  assert.equal(nodes.pair.hidden,false)
 })
+
+test('legenda destaca o desconto real e termina com um único link da Shopee',async()=>{
+ const prev=global.fetch
+ try{
+  const offerLink='https://s.shopee.com.br/abc'
+  const nodes=[45,0].map((priceDiscountRate,itemId)=>({itemId:itemId+1,productName:'Fone Bluetooth https://example.org',priceMin:49.9,priceDiscountRate,offerLink}))
+  global.fetch=async()=>({ok:true,json:async()=>({data:{productOfferV2:{nodes}}})})
+  const [sale,regular]=await offers({id:'1',secret:'2'},'fone',0)
+  assert.ok(sale.text.startsWith('🔥 *45% OFF NA SHOPEE!*'))
+  assert.ok(!regular.text.includes('% OFF'))
+  for(const {text} of [sale,regular]){
+   assert.match(text,/\*Fone Bluetooth\*/)
+   assert.match(text,/A partir de \*R\$\s49,90\*/)
+   assert.ok(text.endsWith('👇\n'+offerLink))
+   assert.equal(text.match(/https:/g).length,1)
+  }
+ }finally{global.fetch=prev}
+})

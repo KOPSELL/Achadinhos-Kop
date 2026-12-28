@@ -59,7 +59,14 @@ export async function offers(keys,term,min,page=1,preview=false){
   const title=x.productName.replace(/https?:\/\/\S+/gi,'').replace(/\s+/g,' ').slice(0,180)
   const image=/^https:\/\/(?:[\w-]+\.)+(?:susercontent\.com|shopeemobile\.com|shopee\.com\.br)\/[^\s\\]+$/i.test(x.imageUrl)?x.imageUrl:null
   const discount=Number(x.priceDiscountRate)||0
-  return {expires:Number(x.periodEndTime)||0,key:x.shopId+'-'+x.itemId,image,text:'🔥 *ACHADINHO SHOPEE* 🛍️  #publi\n\n*'+title+'*\n\n💰 A partir de *'+price+'*'+(discount>0?'\n🏷️ *'+discount+'% OFF*':'')+'\n\n👉 '+x.offerLink}
+  const headline=discount>0&&discount<=100?'🔥 *'+discount+'% OFF NA SHOPEE!*':'🛍️ *OLHA ESSE ACHADINHO!*'
+  const text=[
+   headline+'  #publi',
+   '*'+(title.replace(/\*/g,'').trim()||'Oferta da Shopee')+'*',
+   '💸 A partir de *'+price+'*',
+   '🛒 *Toque aqui pra ver a oferta* 👇\n'+x.offerLink
+  ].join('\n\n')
+  return {expires:Number(x.periodEndTime)||0,key:x.shopId+'-'+x.itemId,image,text}
  })
 }
 export function evolution(account){
